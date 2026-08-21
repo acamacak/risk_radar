@@ -1,413 +1,192 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
-type View = "overview" | "updates" | "results";
-type UpdateSignal = "Worsening" | "New" | "Watching";
-type Update = {
-  source: string;
-  owner: string;
-  signal: UpdateSignal;
-  category: string;
-  prior: string;
-  current: string;
-  finding: string;
+type Tab = "issues" | "risks" | "raid";
+type Decision = "accepted" | "rejected";
+type IssueSignal = "Worsening" | "New blocker" | "Watching";
+type Issue = {
+  id: string; title: string; owner: string; milestone: string;
+  previousStatus: string; currentStatus: string; previous: string; current: string;
+  signal: IssueSignal; change: string;
 };
 type Risk = {
-  id: string;
-  severity: "Critical" | "High" | "Medium";
-  signal: "Worsening" | "New";
-  title: string;
-  type: string;
-  owner: string;
-  milestone: string;
-  impact: string;
-  evidence: string;
-  action: string;
+  id: string; severity: "Critical" | "High" | "Medium"; title: string;
+  owner: string; milestone: string; evidence: string; response: string;
+  source?: string; aiAccepted?: boolean;
 };
 
-const updates: Update[] = [
-  {
-    source: "Vendor update",
-    owner: "Maya Chen · Platform Lead",
-    signal: "Worsening",
-    category: "Date & dependency",
-    prior: "Identity API v2 remains on track for QA handoff by 28 Aug.",
-    current: "API v2 is still in vendor QA. Two defects are open and a revised handoff date is not confirmed.",
-    finding: "A dated commitment became unconfirmed, leaving the pilot without schedule buffer.",
-  },
-  {
-    source: "Steering notes",
-    owner: "Omar Rahman · Compliance",
-    signal: "New",
-    category: "Ownership",
-    prior: "Regional compliance review planned for the week of 9 Sep.",
-    current: "The approver moved teams. A replacement owner is not assigned; the review SLA is five working days.",
-    finding: "A new ownership gap puts the approval window at risk.",
-  },
-  {
-    source: "Content tracker",
-    owner: "Nadia Ali · Content Lead",
-    signal: "Worsening",
-    category: "Progress & capacity",
-    prior: "Arabic localization is 80% complete; final review is due 30 Aug.",
-    current: "Completion fell to 72% after 18 strings reopened. Reviewer capacity is limited to 50%.",
-    finding: "Progress reversed while review capacity decreased.",
-  },
-  {
-    source: "Operations sync",
-    owner: "Leila Haddad · Ops Lead",
-    signal: "Watching",
-    category: "Dependency",
-    prior: "Support runbook started; training remains booked for 10 Sep.",
-    current: "The runbook is approved except for the escalation path, which depends on the unsigned vendor SLA.",
-    finding: "The dependency is visible, but the training milestone remains recoverable.",
-  },
+const issues: Issue[] = [
+  { id: "I-042", title: "Identity API QA handoff", owner: "Maya Chen", milestone: "Pilot launch · 12 Sep", previousStatus: "In progress", currentStatus: "Blocked", previous: "Vendor QA on track for 28 Aug handoff.", current: "Two defects remain open; no revised handoff date is confirmed.", signal: "Worsening", change: "A dated commitment became unconfirmed and the pilot has no schedule buffer." },
+  { id: "I-043", title: "Regional compliance review", owner: "Omar Rahman", milestone: "Go-live approval · 18 Sep", previousStatus: "Scheduled", currentStatus: "Owner missing", previous: "Review planned for the week of 9 Sep.", current: "The approver moved teams; a replacement owner has not been assigned.", signal: "New blocker", change: "A new ownership gap threatens the five-day approval window." },
+  { id: "I-044", title: "Arabic localisation", owner: "Nadia Ali", milestone: "UAT start · 8 Sep", previousStatus: "80% complete", currentStatus: "72% complete", previous: "Final content review due 30 Aug.", current: "Eighteen strings reopened; reviewer capacity is now limited to 50%.", signal: "Worsening", change: "Progress reversed while review capacity decreased." },
+  { id: "I-045", title: "Support runbook approval", owner: "Leila Haddad", milestone: "Training · 10 Sep", previousStatus: "In review", currentStatus: "Dependency open", previous: "Runbook draft started and training remained booked.", current: "The escalation path still depends on the unsigned vendor SLA.", signal: "Watching", change: "A dependency is visible, but the milestone remains recoverable." },
 ];
 
-const risks: Risk[] = [
-  {
-    id: "R-017",
-    severity: "Critical",
-    signal: "Worsening",
-    title: "Identity API delivery is unconfirmed",
-    type: "Dependency",
-    owner: "Maya Chen · Platform Lead",
-    milestone: "Pilot launch · 12 Sep",
-    impact: "Potential 5–7 day launch delay",
-    evidence: "Last week the vendor committed to 28 Aug. This week the API is still in QA and no revised date is confirmed.",
-    action: "Request a dated recovery plan today and prepare the existing v1 endpoint as a fallback by 30 Aug.",
-  },
-  {
-    id: "R-021",
-    severity: "High",
-    signal: "New",
-    title: "Compliance review has no assigned approver",
-    type: "Blocker",
-    owner: "Omar Rahman · Compliance",
-    milestone: "Go-live approval · 18 Sep",
-    impact: "Approval window at risk",
-    evidence: "The regional approver moved teams. No replacement is named and the normal review SLA is five working days.",
-    action: "Confirm a replacement approver before the next steering call and reserve the review slot for 11 Sep.",
-  },
-  {
-    id: "R-019",
-    severity: "Medium",
-    signal: "Worsening",
-    title: "Arabic copy is three days behind plan",
-    type: "Schedule",
-    owner: "Nadia Ali · Content Lead",
-    milestone: "UAT start · 8 Sep",
-    impact: "Reduced UAT coverage",
-    evidence: "Completion moved from 80% to 72% after 18 strings reopened, while reviewer capacity remains at 50%.",
-    action: "Protect critical UAT journeys first, split follow-on copy, and add a second reviewer for two days.",
-  },
+const baselineRisks: Risk[] = [
+  { id: "R-012", severity: "Medium", title: "Pilot environment capacity may be constrained", owner: "Yusuf Khan", milestone: "Pilot readiness · 9 Sep", evidence: "Load test capacity is booked for only two of the three planned test windows.", response: "Reserve the third window or reduce the peak-volume test scope." },
+  { id: "R-015", severity: "Medium", title: "Support readiness depends on final training attendance", owner: "Leila Haddad", milestone: "Support launch · 15 Sep", evidence: "Three regional agents have not confirmed the scheduled training session.", response: "Confirm attendance by 5 Sep and prepare a recorded fallback session." },
 ];
 
-const actions = [
-  { timing: "Today · 16:00", owner: "Maya Chen", text: "Secure an Identity API recovery plan and fallback decision." },
-  { timing: "Before steering", owner: "Omar Rahman", text: "Assign a compliance approver and reserve the review slot." },
-  { timing: "Within 48 hours", owner: "Nadia Ali", text: "Re-scope Arabic copy and add temporary review capacity." },
+const proposedRisks: Risk[] = [
+  { id: "R-017", severity: "Critical", title: "Identity API delivery is unconfirmed", owner: "Maya Chen", milestone: "Pilot launch · 12 Sep", evidence: "I-042 moved from a dated 28 Aug handoff to no confirmed delivery date while two defects remain open.", response: "Request a dated recovery plan today and prepare the existing v1 endpoint as a fallback.", source: "I-042" },
+  { id: "R-021", severity: "High", title: "Compliance review has no assigned approver", owner: "Omar Rahman", milestone: "Go-live approval · 18 Sep", evidence: "I-043 has no replacement approver and the standard review SLA is five working days.", response: "Assign a replacement approver before steering and reserve the 11 Sep review slot.", source: "I-043" },
+  { id: "R-019", severity: "Medium", title: "Arabic copy may reduce UAT coverage", owner: "Nadia Ali", milestone: "UAT start · 8 Sep", evidence: "I-044 fell from 80% to 72% complete while reviewer capacity dropped to 50%.", response: "Protect critical UAT journeys first and add temporary review capacity for two days.", source: "I-044" },
 ];
 
-const steps: Array<{ id: View; number: string; title: string; detail: string }> = [
-  { id: "overview", number: "1", title: "Review setup", detail: "Project and sources" },
-  { id: "updates", number: "2", title: "Update data", detail: "Detect changes" },
-  { id: "results", number: "3", title: "Risk brief", detail: "Review actions" },
+const staticRaidItems = [
+  { type: "Assumption", id: "A-003", title: "Pilot scope remains limited to two markets", owner: "Programme team", status: "Validated" },
+  { type: "Dependency", id: "D-009", title: "Vendor SLA must be signed before escalation-path approval", owner: "Procurement", status: "Open" },
 ];
 
 export default function Home() {
-  const [view, setView] = useState<View>("overview");
-  const [processedCount, setProcessedCount] = useState(0);
+  const [activeTab, setActiveTab] = useState<Tab>("issues");
+  const [updatedCount, setUpdatedCount] = useState(0);
   const [updating, setUpdating] = useState(false);
-  const [updated, setUpdated] = useState(false);
+  const [analysisOpen, setAnalysisOpen] = useState(false);
   const [analysing, setAnalysing] = useState(false);
-  const [analysed, setAnalysed] = useState(false);
-  const [openRisk, setOpenRisk] = useState(risks[0].id);
+  const [decisions, setDecisions] = useState<Record<string, Decision>>({});
+  const [acceptedRiskIds, setAcceptedRiskIds] = useState<string[]>([]);
+  const [reviewApplied, setReviewApplied] = useState(false);
+  const [expandedRisk, setExpandedRisk] = useState(baselineRisks[0].id);
 
-  const goTo = (nextView: View) => {
-    if (nextView === "results" && !analysed) return;
-    setView(nextView);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
+  const issuesUpdated = updatedCount === issues.length;
+  const allDecided = Object.keys(decisions).length === proposedRisks.length;
+  const currentRisks = useMemo(() => [
+    ...baselineRisks,
+    ...proposedRisks.filter((risk) => acceptedRiskIds.includes(risk.id)).map((risk) => ({ ...risk, aiAccepted: true })),
+  ], [acceptedRiskIds]);
 
-  const updateData = () => {
+  const updateIssues = () => {
     if (updating) return;
-    setView("updates");
-    setProcessedCount(0);
-    setUpdated(false);
-    setAnalysed(false);
-    setUpdating(true);
-
-    updates.forEach((_, index) => {
-      window.setTimeout(() => {
-        setProcessedCount(index + 1);
-        if (index === updates.length - 1) {
-          setUpdating(false);
-          setUpdated(true);
-        }
-      }, 450 * (index + 1));
-    });
+    setActiveTab("issues"); setUpdatedCount(0); setDecisions({}); setAcceptedRiskIds([]); setReviewApplied(false); setUpdating(true);
+    issues.forEach((_, index) => window.setTimeout(() => {
+      setUpdatedCount(index + 1);
+      if (index === issues.length - 1) setUpdating(false);
+    }, 520 * (index + 1)));
   };
 
   const runAnalysis = () => {
-    if (!updated || analysing) return;
-    setAnalysing(true);
-    window.setTimeout(() => {
-      setAnalysing(false);
-      setAnalysed(true);
-      setView("results");
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }, 900);
+    if (!issuesUpdated) return;
+    setDecisions({}); setAnalysisOpen(true); setAnalysing(true);
+    window.setTimeout(() => setAnalysing(false), 1100);
+  };
+
+  const applyDecisions = () => {
+    if (!allDecided) return;
+    const accepted = proposedRisks.filter((risk) => decisions[risk.id] === "accepted").map((risk) => risk.id);
+    setAcceptedRiskIds(accepted); setReviewApplied(true); setAnalysisOpen(false);
+    setExpandedRisk(accepted[0] ?? baselineRisks[0].id); setActiveTab("risks");
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const resetDemo = () => {
-    setView("overview");
-    setProcessedCount(0);
-    setUpdating(false);
-    setUpdated(false);
-    setAnalysing(false);
-    setAnalysed(false);
-    setOpenRisk(risks[0].id);
+    setActiveTab("issues"); setUpdatedCount(0); setUpdating(false); setAnalysisOpen(false); setAnalysing(false);
+    setDecisions({}); setAcceptedRiskIds([]); setReviewApplied(false); setExpandedRisk(baselineRisks[0].id);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   return (
-    <main className="app-frame">
-      <aside className="sidebar">
-        <button className="brand" onClick={() => goTo("overview")} aria-label="Open Risk Radar overview">
-          <span className="brand-mark">RR</span>
-          <span><b>Risk Radar</b><small>Delivery workspace</small></span>
-        </button>
-
-        <nav className="step-nav" aria-label="Demo workflow">
-          {steps.map((step, index) => {
-            const active = view === step.id;
-            const complete = (step.id === "overview" && view !== "overview") || (step.id === "updates" && updated) || (step.id === "results" && analysed);
-            const disabled = step.id === "results" && !analysed;
-            return (
-              <button
-                key={step.id}
-                className={`${active ? "active" : ""} ${complete ? "complete" : ""}`}
-                onClick={() => goTo(step.id)}
-                disabled={disabled}
-                aria-current={active ? "step" : undefined}
-              >
-                <span className="step-number">{complete && !active ? "✓" : step.number}</span>
-                <span><b>{step.title}</b><small>{step.detail}</small></span>
-                {index < steps.length - 1 ? <i aria-hidden="true" /> : null}
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="sidebar-note">
-          <span className="status-dot" />
-          <div><b>Demo dataset</b><small>All names and data are fictional</small></div>
-        </div>
+    <main className="app-shell">
+      <aside className="app-sidebar">
+        <div className="brand-block"><span>RR</span><div><b>Risk Radar</b><small>Programme workspace</small></div></div>
+        <div className="project-switcher"><small>ACTIVE PROGRAMME</small><b>Orion Wallet Migration</b><span>Week 6 of 12</span></div>
+        <section className="workflow-card">
+          <small>MONITORING WORKFLOW</small>
+          <ol>
+            <li className={updatedCount > 0 ? "done" : "active"}><span>{updatedCount > 0 ? "✓" : "1"}</span><div><b>Monitor issue updates</b><small>Detect material change</small></div></li>
+            <li className={reviewApplied ? "done" : issuesUpdated ? "active" : ""}><span>{reviewApplied ? "✓" : "2"}</span><div><b>Review AI signals</b><small>Accept or reject proposals</small></div></li>
+            <li className={reviewApplied ? "active" : ""}><span>3</span><div><b>Update RAID records</b><small>Publish approved items only</small></div></li>
+          </ol>
+        </section>
+        <div className="demo-note"><i /><div><b>Fictional workspace</b><small>No live systems or confidential data</small></div></div>
       </aside>
 
-      <section className="workspace">
-        <header className="workspace-header">
-          <div className="project-context">
-            <span className="project-icon">OW</span>
-            <div><b>Orion Wallet Migration</b><small>Week 6 of 12 · Reporting period ending 28 Aug</small></div>
-          </div>
-          <span className="workspace-state"><i /> Demo workspace</span>
+      <section className="app-main">
+        <header className="topbar">
+          <div><span className="project-avatar">OW</span><div><b>Orion Wallet Migration</b><small>Reporting period ending 28 Aug</small></div></div>
+          <button className="ghost-button" onClick={resetDemo}>↻ Reset demo</button>
         </header>
-
-        <div className="workspace-content">
-          {view === "overview" ? <Overview goToUpdates={() => goTo("updates")} /> : null}
-          {view === "updates" ? (
-            <DataUpdates
-              processedCount={processedCount}
-              updating={updating}
-              updated={updated}
-              analysing={analysing}
-              updateData={updateData}
-              runAnalysis={runAnalysis}
-            />
-          ) : null}
-          {view === "results" ? <Results openRisk={openRisk} setOpenRisk={setOpenRisk} resetDemo={resetDemo} /> : null}
+        <nav className="workspace-tabs" aria-label="RAID workspace">
+          <TabButton active={activeTab === "issues"} onClick={() => setActiveTab("issues")} label="Issues" count={issues.length} />
+          <TabButton active={activeTab === "risks"} onClick={() => setActiveTab("risks")} label="Risks" count={currentRisks.length} />
+          <TabButton active={activeTab === "raid"} onClick={() => setActiveTab("raid")} label="RAID log" count={issues.length + currentRisks.length + staticRaidItems.length} />
+        </nav>
+        <div className="page-content">
+          {activeTab === "issues" ? <IssuesTab updatedCount={updatedCount} updating={updating} issuesUpdated={issuesUpdated} reviewApplied={reviewApplied} updateIssues={updateIssues} runAnalysis={runAnalysis} /> : null}
+          {activeTab === "risks" ? <RisksTab risks={currentRisks} reviewApplied={reviewApplied} acceptedCount={acceptedRiskIds.length} rejectedCount={reviewApplied ? proposedRisks.length - acceptedRiskIds.length : 0} expandedRisk={expandedRisk} setExpandedRisk={setExpandedRisk} goToIssues={() => setActiveTab("issues")} /> : null}
+          {activeTab === "raid" ? <RaidTab risks={currentRisks} updatedCount={updatedCount} /> : null}
         </div>
       </section>
+      {analysisOpen ? <AnalysisModal analysing={analysing} decisions={decisions} setDecision={(id, decision) => setDecisions((current) => ({ ...current, [id]: decision }))} close={() => !analysing && setAnalysisOpen(false)} applyDecisions={applyDecisions} allDecided={allDecided} /> : null}
     </main>
   );
 }
 
-function Overview({ goToUpdates }: { goToUpdates: () => void }) {
-  return (
-    <div className="screen overview-screen">
-      <ScreenHeader
-        eyebrow="Weekly delivery review"
-        title="Four project updates are ready to process"
-        text="Review the source set, update the reporting period, then generate an evidence-backed risk brief."
-        action={<button className="primary-button" onClick={goToUpdates}>Review source updates <span>→</span></button>}
-      />
-
-      <section className="overview-grid">
-        <article className="panel source-panel">
-          <div className="panel-heading">
-            <div><h2>Source readiness</h2><p>Current reporting period · 28 Aug</p></div>
-            <span className="ready-count">4 / 4 ready</span>
-          </div>
-          <div className="source-list">
-            {updates.map((update, index) => (
-              <div className="source-row" key={update.source}>
-                <span className="source-avatar">{index + 1}</span>
-                <div><b>{update.source}</b><small>{update.owner}</small></div>
-                <span className="ready-label"><i /> Ready</span>
-              </div>
-            ))}
-          </div>
-        </article>
-
-        <aside className="panel run-panel">
-          <div><p className="panel-label">THIS REVIEW</p><h2>What will happen</h2></div>
-          <ol>
-            <li><span>1</span><div><b>Update the source records</b><p>Load the four current notes into the review set.</p></div></li>
-            <li><span>2</span><div><b>Detect material changes</b><p>Compare dates, ownership, progress and dependencies.</p></div></li>
-            <li><span>3</span><div><b>Review the risk brief</b><p>Validate evidence and proposed next actions.</p></div></li>
-          </ol>
-        </aside>
-      </section>
-
-      <section className="context-strip" aria-label="Review context">
-        <div><small>Previous snapshot</small><b>21 Aug</b></div>
-        <div><small>Current snapshot</small><b>28 Aug</b></div>
-        <div><small>Milestones in scope</small><b>3</b></div>
-        <div><small>Decision owner</small><b>Programme Manager</b></div>
-      </section>
-    </div>
-  );
+function TabButton({ active, onClick, label, count }: { active: boolean; onClick: () => void; label: string; count: number }) {
+  return <button className={active ? "active" : ""} onClick={onClick} aria-current={active ? "page" : undefined}><span>{label}</span><b>{count}</b></button>;
 }
 
-function DataUpdates({ processedCount, updating, updated, analysing, updateData, runAnalysis }: {
-  processedCount: number;
-  updating: boolean;
-  updated: boolean;
-  analysing: boolean;
-  updateData: () => void;
-  runAnalysis: () => void;
-}) {
-  const progress = (processedCount / updates.length) * 100;
-  const headerAction = updated ? (
-    <button className="primary-button" onClick={runAnalysis} disabled={analysing}>
-      {analysing ? "Preparing risk brief…" : "Run demo analysis"}<span>→</span>
-    </button>
-  ) : (
-    <button className="primary-button" onClick={updateData} disabled={updating}>
-      {updating ? `Updating ${processedCount} of ${updates.length}…` : "Update data"}<span>{updating ? "↻" : "↓"}</span>
-    </button>
-  );
-
+function IssuesTab({ updatedCount, updating, issuesUpdated, reviewApplied, updateIssues, runAnalysis }: { updatedCount: number; updating: boolean; issuesUpdated: boolean; reviewApplied: boolean; updateIssues: () => void; runAnalysis: () => void }) {
   return (
-    <div className="screen updates-screen">
-      <ScreenHeader
-        eyebrow="Data update"
-        title={updated ? "Project data updated" : "Load the latest reporting-period updates"}
-        text={updated ? "Four inputs were compared with the previous snapshot. Detected changes are now ready for analysis." : "The current notes are visible below. Update the dataset to reveal what changed since 21 Aug."}
-        action={headerAction}
-      />
-
-      <section className={`update-progress ${updated ? "complete" : ""}`} aria-live="polite">
-        <div><span>{updated ? "Update complete" : updating ? "Updating source records" : "Ready to update"}</span><b>{processedCount} / {updates.length} processed</b></div>
-        <div className="progress-track"><i style={{ width: `${progress}%` }} /></div>
-        {updated ? <p>3 material delivery signals detected · 1 dependency remains on watch</p> : null}
-      </section>
-
-      <div className="update-list">
-        {updates.map((update, index) => {
-          const processed = index < processedCount;
-          const active = updating && index === processedCount;
-          return (
-            <article className={`update-record ${processed ? "processed" : ""} ${active ? "processing" : ""}`} key={update.source}>
-              <div className="record-header">
-                <span className="source-avatar">{index + 1}</span>
-                <div className="record-title"><h2>{update.source}</h2><p>{update.owner}</p></div>
-                {processed ? <span className={`signal ${update.signal.toLowerCase()}`}>{update.signal}</span> : <span className="pending-label">{active ? "Processing…" : "Ready"}</span>}
-              </div>
-              <div className="record-comparison">
-                <div><small>PREVIOUS · 21 AUG</small><p>{update.prior}</p></div>
-                <span className="compare-arrow">→</span>
-                <div><small>CURRENT · 28 AUG</small><p>{update.current}</p></div>
-              </div>
-              {processed ? (
-                <div className="change-result">
-                  <span><i /> Detected change</span>
-                  <div><small>{update.category}</small><p>{update.finding}</p></div>
-                </div>
-              ) : null}
-            </article>
-          );
+    <div className="tab-page">
+      <PageHeader eyebrow="ISSUE REGISTER · MONITORED INPUT" title="Monitor delivery issue updates" description={issuesUpdated ? "Four current owner updates were compared with the previous snapshot. Run analysis to review the risks, dependencies and blockers detected by AI." : "Start with the saved issue register from 21 Aug, then load the four current owner updates."} action={issuesUpdated ? <button className="primary-button" onClick={runAnalysis}>Run AI analysis <span>✦</span></button> : <button className="primary-button" onClick={updateIssues} disabled={updating}>{updating ? `Updating ${updatedCount} of ${issues.length}…` : "Update 4 issues"}<span>{updating ? "↻" : "↓"}</span></button>} />
+      <div className="register-toolbar"><div><span className={issuesUpdated ? "sync-state complete" : "sync-state"}><i /> {issuesUpdated ? "Updates monitored" : "Saved snapshot · 21 Aug"}</span><b>{updatedCount} of {issues.length} changed</b></div><div className="progress-line"><i style={{ width: `${(updatedCount / issues.length) * 100}%` }} /></div></div>
+      {reviewApplied ? <div className="inline-notice success"><span>✓</span><div><b>AI review completed</b><p>Accepted proposals are visible in Risks and the RAID log.</p></div></div> : null}
+      <section className="register-panel">
+        <div className="table-header issue-grid"><span>Issue</span><span>Status</span><span>Owner / milestone</span><span>Latest update</span></div>
+        {issues.map((issue, index) => {
+          const updated = index < updatedCount;
+          const processing = updating && index === updatedCount;
+          return <article className={`issue-row issue-grid ${updated ? "updated" : ""} ${processing ? "processing" : ""}`} key={issue.id}>
+            <div className="issue-title"><small>{issue.id}</small><b>{issue.title}</b>{updated ? <span className={`signal ${signalClass(issue.signal)}`}>{issue.signal}</span> : null}</div>
+            <div><span className={`status-pill ${updated ? statusClass(issue.currentStatus) : "neutral"}`}>{updated ? issue.currentStatus : issue.previousStatus}</span></div>
+            <div className="owner-cell"><b>{issue.owner}</b><small>{issue.milestone}</small></div>
+            <div className="update-cell"><p>{updated ? issue.current : issue.previous}</p>{updated ? <div className="detected-change"><span>Detected change</span><small>{issue.change}</small></div> : processing ? <span className="processing-label">Monitoring current note…</span> : <small>Last saved 21 Aug</small>}</div>
+          </article>;
         })}
-      </div>
-
-    </div>
-  );
-}
-
-function Results({ openRisk, setOpenRisk, resetDemo }: { openRisk: string; setOpenRisk: (id: string) => void; resetDemo: () => void }) {
-  return (
-    <div className="screen results-screen">
-      <ScreenHeader
-        eyebrow="Risk brief · Generated 09:42"
-        title="Three risks require programme attention"
-        text="Review the evidence and proposed response before approving any RAID update or escalation."
-        action={<button className="secondary-button" onClick={resetDemo}>Reset demo</button>}
-      />
-
-      <section className="summary-grid" aria-label="Project summary">
-        <article className="metric-card health-card"><span>Overall health</span><strong>Amber</strong><p>68 / 100 · down 8 points</p></article>
-        <article className="metric-card"><span>Priority risks</span><strong>3</strong><p>1 critical · 1 high · 1 medium</p></article>
-        <article className="metric-card"><span>New blocker</span><strong>1</strong><p>Compliance owner required</p></article>
-        <article className="metric-card"><span>Actions due</span><strong>3</strong><p>Within the next 48 hours</p></article>
-      </section>
-
-      <section className="results-layout">
-        <div className="risk-column">
-          <div className="section-title"><div><h2>Prioritised risks</h2><p>Select a risk to inspect its evidence and proposed action.</p></div><span>3 items</span></div>
-          <div className="risk-list">
-            {risks.map((risk) => {
-              const isOpen = risk.id === openRisk;
-              return (
-                <article className={`risk-record ${isOpen ? "open" : ""}`} key={risk.id}>
-                  <button className="risk-trigger" onClick={() => setOpenRisk(isOpen ? "" : risk.id)} aria-expanded={isOpen}>
-                    <span className={`severity ${risk.severity.toLowerCase()}`}>{risk.severity}</span>
-                    <span className="risk-copy"><small>{risk.id} · {risk.signal} · {risk.type}</small><b>{risk.title}</b><em>{risk.owner} · {risk.milestone}</em></span>
-                    <span className="expand-icon">{isOpen ? "−" : "+"}</span>
-                  </button>
-                  {isOpen ? (
-                    <div className="risk-detail">
-                      <div className="detail-grid"><div><small>LIKELY IMPACT</small><p>{risk.impact}</p></div><div><small>EVIDENCE</small><p>{risk.evidence}</p></div></div>
-                      <div className="recommended-action"><span>→</span><div><small>PROPOSED ACTION</small><p>{risk.action}</p></div></div>
-                    </div>
-                  ) : null}
-                </article>
-              );
-            })}
-          </div>
-        </div>
-
-        <aside className="action-panel">
-          <div className="section-title"><div><h2>Immediate actions</h2><p>Suggested sequence for the next 48 hours.</p></div></div>
-          <ol>
-            {actions.map((action, index) => (
-              <li key={action.text}><span>{index + 1}</span><div><b>{action.text}</b><p>{action.timing} · {action.owner}</p></div></li>
-            ))}
-          </ol>
-          <div className="review-note"><span>PM</span><div><b>Human review required</b><p>Confirm severity, owners and escalation before publishing.</p></div></div>
-        </aside>
       </section>
     </div>
   );
 }
 
-function ScreenHeader({ eyebrow, title, text, action }: { eyebrow: string; title: string; text: string; action: React.ReactNode }) {
-  return (
-    <header className="screen-header">
-      <div><p className="eyebrow">{eyebrow}</p><h1>{title}</h1><p className="screen-description">{text}</p></div>
-      <div className="screen-action">{action}</div>
-    </header>
-  );
+function RisksTab({ risks, reviewApplied, acceptedCount, rejectedCount, expandedRisk, setExpandedRisk, goToIssues }: { risks: Risk[]; reviewApplied: boolean; acceptedCount: number; rejectedCount: number; expandedRisk: string; setExpandedRisk: (id: string) => void; goToIssues: () => void }) {
+  return <div className="tab-page">
+    <PageHeader eyebrow="RISK REGISTER · CONTROLLED OUTPUT" title={`${risks.length} active programme risks`} description="The register begins with two existing risks. Only AI proposals approved by the programme manager are added here." action={!reviewApplied ? <button className="secondary-button" onClick={goToIssues}>Go to issue updates →</button> : undefined} />
+    {reviewApplied ? <div className="decision-summary"><div><span>✓</span><p><b>{acceptedCount} proposals accepted</b><small>Added to the risk register</small></p></div><div><span>×</span><p><b>{rejectedCount} proposals rejected</b><small>Retained in the audit trail only</small></p></div></div> : <div className="inline-notice"><span>i</span><div><b>No AI decisions applied yet</b><p>Update the Issues tab and review the detected signals to add new risks.</p></div></div>}
+    <section className="risk-register"><div className="section-heading"><div><h2>Open risks</h2><p>Expand a row to review evidence and response.</p></div><span>{risks.length} items</span></div>
+      {risks.map((risk) => { const open = expandedRisk === risk.id; return <article className={`risk-row ${open ? "open" : ""}`} key={risk.id}>
+        <button onClick={() => setExpandedRisk(open ? "" : risk.id)} aria-expanded={open}><span className={`severity ${risk.severity.toLowerCase()}`}>{risk.severity}</span><span className="risk-main"><small>{risk.id}{risk.source ? ` · Source ${risk.source}` : " · Existing risk"}</small><b>{risk.title}</b><em>{risk.owner} · {risk.milestone}</em></span>{risk.aiAccepted ? <span className="accepted-badge">AI proposal accepted</span> : <span className="existing-badge">Existing</span>}<span className="expand">{open ? "−" : "+"}</span></button>
+        {open ? <div className="risk-details"><div><small>EVIDENCE</small><p>{risk.evidence}</p></div><div><small>RESPONSE / MITIGATION</small><p>{risk.response}</p></div></div> : null}
+      </article>; })}
+    </section>
+  </div>;
 }
+
+function RaidTab({ risks, updatedCount }: { risks: Risk[]; updatedCount: number }) {
+  const issueRows = issues.map((issue, index) => ({ type: "Issue", id: issue.id, title: issue.title, owner: issue.owner, status: index < updatedCount ? issue.currentStatus : issue.previousStatus }));
+  const riskRows = risks.map((risk) => ({ type: "Risk", id: risk.id, title: risk.title, owner: risk.owner, status: risk.severity }));
+  const rows = [...riskRows, ...issueRows, ...staticRaidItems];
+  return <div className="tab-page"><PageHeader eyebrow="PROGRAMME CONTROL" title="RAID log" description="A single controlled view of risks, assumptions, issues and dependencies. Risk Radar monitors updates and proposes changes; only approved decisions alter the register." />
+    <section className="raid-metrics"><div><small>Risks</small><b>{risks.length}</b></div><div><small>Assumptions</small><b>1</b></div><div><small>Issues</small><b>4</b></div><div><small>Dependencies</small><b>1</b></div></section>
+    <section className="register-panel raid-panel"><div className="table-header raid-grid"><span>Type</span><span>ID</span><span>Register item</span><span>Owner</span><span>Status</span></div>{rows.map((row) => <div className="raid-row raid-grid" key={`${row.type}-${row.id}`}><span className={`type-badge ${row.type.toLowerCase()}`}>{row.type}</span><b>{row.id}</b><span>{row.title}</span><span>{row.owner}</span><span className="raid-status">{row.status}</span></div>)}</section>
+  </div>;
+}
+
+function AnalysisModal({ analysing, decisions, setDecision, close, applyDecisions, allDecided }: { analysing: boolean; decisions: Record<string, Decision>; setDecision: (id: string, decision: Decision) => void; close: () => void; applyDecisions: () => void; allDecided: boolean }) {
+  const decidedCount = Object.keys(decisions).length;
+  return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && close()}><section className="analysis-modal" role="dialog" aria-modal="true" aria-labelledby="analysis-title">
+    {analysing ? <div className="analysis-loading"><span className="ai-orb">✦</span><h2 id="analysis-title">Monitoring four issue changes</h2><p>Comparing current updates with the previous snapshot and existing RAID items to flag risks, dependencies and blockers early.</p><div className="scan-bar"><i /></div><small>Checking dates · ownership · progress · dependencies</small></div> : <>
+      <header className="modal-header"><div><p>AI REVIEW · HUMAN DECISION REQUIRED</p><h2 id="analysis-title">Review 3 proposed risks</h2><span>Accept or reject each proposal. Nothing is written to the risk register until you apply the decisions.</span></div><button onClick={close} aria-label="Close review">×</button></header>
+      <div className="proposal-list">{proposedRisks.map((risk, index) => { const decision = decisions[risk.id]; return <article className={`proposal-card ${decision ?? ""}`} key={risk.id}><div className="proposal-index">{index + 1}</div><div className="proposal-content"><div className="proposal-meta"><span className={`severity ${risk.severity.toLowerCase()}`}>{risk.severity}</span><small>Proposed {risk.id} · from {risk.source}</small></div><h3>{risk.title}</h3><div className="proposal-evidence"><div><small>EVIDENCE</small><p>{risk.evidence}</p></div><div><small>RECOMMENDED RESPONSE</small><p>{risk.response}</p></div></div></div><div className="decision-buttons"><button className={decision === "rejected" ? "selected reject" : ""} onClick={() => setDecision(risk.id, "rejected")}>Reject</button><button className={decision === "accepted" ? "selected accept" : ""} onClick={() => setDecision(risk.id, "accepted")}>✓ Accept</button></div></article>; })}</div>
+      <footer className="modal-footer"><div><b>{decidedCount} of {proposedRisks.length} reviewed</b><span>{allDecided ? "Ready to update the register" : "Decide on every proposal to continue"}</span></div><button className="primary-button" disabled={!allDecided} onClick={applyDecisions}>Apply decisions <span>→</span></button></footer>
+    </>}
+  </section></div>;
+}
+
+function PageHeader({ eyebrow, title, description, action }: { eyebrow: string; title: string; description: string; action?: React.ReactNode }) {
+  return <header className="page-header"><div><p>{eyebrow}</p><h1>{title}</h1><span>{description}</span></div>{action ? <div>{action}</div> : null}</header>;
+}
+
+function signalClass(signal: IssueSignal) { if (signal === "Worsening") return "worsening"; if (signal === "New blocker") return "blocker"; return "watching"; }
+function statusClass(status: string) { if (status === "Blocked" || status === "Owner missing") return "danger"; if (status === "72% complete") return "warning"; return "watch"; }
