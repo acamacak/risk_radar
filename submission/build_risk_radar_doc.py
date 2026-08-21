@@ -15,12 +15,12 @@ ROOT = Path(__file__).resolve().parent
 ASSETS = ROOT / "assets"
 OUTPUT = ROOT / "Risk_Radar_Concept_and_Production_Vision.docx"
 
-INK = "10251D"
-GREEN = "00A86B"
-LIME = "C9F25A"
-PAPER = "F3F6F3"
-MUTED = "5F7068"
-LINE = "D7E2DC"
+INK = "202735"
+GREEN = "566B9F"
+LIME = "AFBAD7"
+PAPER = "F6F7FA"
+MUTED = "677183"
+LINE = "DCE1EA"
 AMBER = "F2B447"
 RED = "DC6258"
 WHITE = "FFFFFF"
@@ -243,35 +243,32 @@ def draw_box(draw, rect, title, subtitle, fill, outline, title_color=INK):
     title_font = ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial Bold.ttf", 34)
     body_font = ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial.ttf", 23)
     draw.text((x1 + 26, y1 + 24), title, font=title_font, fill=f"#{title_color}")
-    lines = wrap(subtitle, width=24)
+    lines = wrap(subtitle, width=max(24, int((x2 - x1) / 12)))
     for idx, line_text in enumerate(lines[:3]):
         draw.text((x1 + 26, y1 + 76 + idx * 31), line_text, font=body_font, fill=f"#{MUTED if fill != INK else 'D7E2DC'}")
 
 
 def make_workflow_diagram(path):
-    image = Image.new("RGB", (2100, 660), f"#{WHITE}")
+    image = Image.new("RGB", (2100, 650), f"#{WHITE}")
     draw = ImageDraw.Draw(image)
     steps = [
-        ("Collect", "Jira-like updates, notes, dates", PAPER, LINE, INK),
-        ("Normalize", "Common schema and project context", PAPER, LINE, INK),
-        ("Compare", "Prior vs current; isolate change", "EAF6EF", "B7DDCB", INK),
-        ("Reason", "Constrained AI output with evidence", INK, INK, WHITE),
-        ("Validate", "PM approves severity and action", "F5FBE7", LIME, INK),
-        ("Publish", "Brief, alerts and RAID updates", PAPER, LINE, INK),
+        ("1  Review setup", "Four source updates are ready; project context and reporting period are visible", PAPER, LINE, INK),
+        ("2  Update data", "Compare prior and current inputs; reveal new, worsening and watching signals", "EEF1F8", "CBD3E5", INK),
+        ("3  Risk brief", "Prioritise risks, cite evidence and propose actions for PM review", INK, INK, WHITE),
     ]
     x = 30
-    y1, y2 = 160, 465
-    box_w, gap = 290, 53
+    y1, y2 = 145, 465
+    box_w, gap = 625, 82
     for index, (title, subtitle, fill, outline, title_color) in enumerate(steps):
         rect = (x, y1, x + box_w, y2)
         draw_box(draw, rect, title, subtitle, fill, outline, title_color)
         if index < len(steps) - 1:
-            draw_arrow(draw, (x + box_w + 8, 312), (x + box_w + gap - 7, 312))
+            draw_arrow(draw, (x + box_w + 10, 305), (x + box_w + gap - 10, 305))
         x += box_w + gap
     label_font = ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial Bold.ttf", 25)
-    draw.text((30, 55), "WEEKLY DELIVERY INTELLIGENCE WORKFLOW", font=label_font, fill=f"#{GREEN}")
+    draw.text((30, 55), "GUIDED PROTOTYPE FLOW", font=label_font, fill=f"#{GREEN}")
     small_font = ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial.ttf", 22)
-    draw.text((30, 515), "Human approval is the control point: proposed signals do not update delivery records automatically.", font=small_font, fill=f"#{MUTED}")
+    draw.text((30, 520), "The UI separates data refresh from analysis so users can see the cause-and-effect chain before reviewing recommendations.", font=small_font, fill=f"#{MUTED}")
     image.save(path, quality=95)
 
 
@@ -285,16 +282,16 @@ def make_architecture_diagram(path):
 
     columns = [
         (45, 145, 410, 915, "1  SOURCES", PAPER),
-        (495, 145, 885, 915, "2  DATA & BACKEND", "EAF6EF"),
+        (495, 145, 885, 915, "2  DATA & BACKEND", "EEF1F8"),
         (970, 145, 1435, 915, "3  AI DECISION SUPPORT", INK),
-        (1520, 145, 2055, 915, "4  EXPERIENCE & CONTROL", "F5FBE7"),
+        (1520, 145, 2055, 915, "4  EXPERIENCE & CONTROL", "F7F3EA"),
     ]
     for x1, y1, x2, y2, title, fill in columns:
         draw.rounded_rectangle((x1, y1, x2, y2), radius=26, fill=f"#{fill}", outline=f"#{LINE if fill != INK else INK}", width=3)
         draw.text((x1 + 25, y1 + 24), title, font=title_font, fill=f"#{WHITE if fill == INK else INK}")
 
     def item(x, y, title, desc, dark=False):
-        draw.rounded_rectangle((x, y, x + 320, y + 150), radius=18, fill=f"#{'17382D' if dark else WHITE}", outline=f"#{'315548' if dark else LINE}", width=2)
+        draw.rounded_rectangle((x, y, x + 320, y + 150), radius=18, fill=f"#{'303A50' if dark else WHITE}", outline=f"#{'59657E' if dark else LINE}", width=2)
         draw.text((x + 18, y + 17), title, font=title_font, fill=f"#{LIME if dark else INK}")
         for idx, line_text in enumerate(wrap(desc, width=25)[:3]):
             draw.text((x + 18, y + 58 + idx * 27), line_text, font=body_font, fill=f"#{'D7E2DC' if dark else MUTED}")
@@ -399,9 +396,9 @@ def add_cover(doc):
     table = doc.add_table(rows=1, cols=3)
     set_table_geometry(table, [3120, 3120, 3120], indent_dxa=0)
     items = [
-        ("INPUT", "Prior and current project updates"),
-        ("AI ASSIST", "Evidence-backed risk proposals"),
-        ("PM DECISION", "Validate, edit, approve or reject"),
+        ("REVIEW SETUP", "Confirm the project and four sources"),
+        ("UPDATE DATA", "Reveal material changes over time"),
+        ("RISK BRIEF", "Review risks, evidence and actions"),
     ]
     for cell, (label, value) in zip(table.rows[0].cells, items):
         set_cell_fill(cell, PAPER)
@@ -423,8 +420,8 @@ def add_cover(doc):
         doc,
         "Prototype scope",
         "A workflow demonstration, not a live AI system",
-        "The current demo uses four fictional project updates and precomputed analysis results. It demonstrates the user journey and decision model without connecting to confidential sources or an external AI API.",
-        fill="EAF6EF",
+        "The current demo uses four fictional project updates and precomputed analysis results. Its guided three-screen journey makes the cause-and-effect chain explicit without connecting to confidential sources or an external AI API.",
+        fill="EEF1F8",
         accent=GREEN,
     )
 
@@ -447,16 +444,17 @@ def add_page_two(doc, workflow_path):
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p.paragraph_format.space_after = Pt(5)
     workflow_image = p.add_run().add_picture(str(workflow_path), width=Inches(6.45))
-    workflow_image._inline.docPr.set("descr", "Six-step Risk Radar workflow from collecting project updates through PM validation and publication")
-    add_paragraph(doc, "Figure 1. Weekly delivery intelligence workflow. The PM approval step prevents autonomous escalation or write-back.", size=9, color=MUTED, italic=True, after=10)
+    workflow_image._inline.docPr.set("descr", "Three-screen Risk Radar prototype flow from setup through data update to risk brief")
+    add_paragraph(doc, "Figure 1. The prototype separates source review, change detection and the generated risk brief into three explicit steps.", size=9, color=MUTED, italic=True, after=10)
 
     add_heading(doc, "What the prototype demonstrates", 2)
-    add_bullet(doc, "Comparison of prior and current updates, rather than a one-off summary.")
-    add_bullet(doc, "Extraction of new or worsening risks, blockers and dependencies.")
+    add_bullet(doc, "A clear starting state showing the project, reporting period and four fictional input sources.")
+    add_bullet(doc, "A visible data-update step that compares prior and current records and reveals each detected change in sequence.")
+    add_bullet(doc, "Extraction of new, worsening or watching risks, blockers and dependencies.")
     add_bullet(doc, "A structured output: severity, owner, impacted milestone, evidence, likely impact and recommended action.")
     add_bullet(doc, "A human-in-the-loop review before information is published or added to a RAID log.")
 
-    add_callout(doc, "Design principle", "Evidence first", "Every proposed risk must cite the update that triggered it. When the evidence is insufficient, the correct output is 'needs review' - not an invented answer.", fill="F5FBE7", accent=GREEN)
+    add_callout(doc, "Design principle", "Evidence first", "Every proposed risk must cite the update that triggered it. When the evidence is insufficient, the correct output is 'needs review' - not an invented answer.", fill="F7F3EA", accent=GREEN)
 
 
 def add_page_three(doc, architecture_path):
@@ -509,7 +507,7 @@ def add_page_four(doc):
         "Product position",
         "The model proposes structured decisions inside a defined workflow",
         "Users do not start from an empty chat box. The system supplies the project, reporting period, approved status template, previous update, current update, milestone plan and relevant delivery rules. The model returns a fixed schema that the application can validate.",
-        fill="EAF6EF",
+        fill="EEF1F8",
         accent=GREEN,
     )
 
@@ -608,7 +606,7 @@ def add_page_five(doc):
     add_bullet(doc, "Trust and adoption: active programmes, repeat usage and evidence-review completion rate.")
     add_bullet(doc, "Operational quality: model cost, latency, reliability and audit completeness.")
 
-    add_callout(doc, "Bottom line", "A focused decision-support product", "Risk Radar should help a programme manager ask better questions earlier. Its value is not autonomous project management; it is faster, evidence-backed attention on the few changes that could affect delivery.", fill="F5FBE7", accent=GREEN)
+    add_callout(doc, "Bottom line", "A focused decision-support product", "Risk Radar should help a programme manager ask better questions earlier. Its value is not autonomous project management; it is faster, evidence-backed attention on the few changes that could affect delivery.", fill="F7F3EA", accent=GREEN)
 
 
 def main():

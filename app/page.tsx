@@ -2,7 +2,17 @@
 
 import { useState } from "react";
 
-type View = "guide" | "sources" | "results";
+type View = "overview" | "updates" | "results";
+type UpdateSignal = "Worsening" | "New" | "Watching";
+type Update = {
+  source: string;
+  owner: string;
+  signal: UpdateSignal;
+  category: string;
+  prior: string;
+  current: string;
+  finding: string;
+};
 type Risk = {
   id: string;
   severity: "Critical" | "High" | "Medium";
@@ -16,11 +26,12 @@ type Risk = {
   action: string;
 };
 
-const updates = [
+const updates: Update[] = [
   {
     source: "Vendor update",
     owner: "Maya Chen · Platform Lead",
     signal: "Worsening",
+    category: "Date & dependency",
     prior: "Identity API v2 remains on track for QA handoff by 28 Aug.",
     current: "API v2 is still in vendor QA. Two defects are open and a revised handoff date is not confirmed.",
     finding: "A dated commitment became unconfirmed, leaving the pilot without schedule buffer.",
@@ -29,6 +40,7 @@ const updates = [
     source: "Steering notes",
     owner: "Omar Rahman · Compliance",
     signal: "New",
+    category: "Ownership",
     prior: "Regional compliance review planned for the week of 9 Sep.",
     current: "The approver moved teams. A replacement owner is not assigned; the review SLA is five working days.",
     finding: "A new ownership gap puts the approval window at risk.",
@@ -37,6 +49,7 @@ const updates = [
     source: "Content tracker",
     owner: "Nadia Ali · Content Lead",
     signal: "Worsening",
+    category: "Progress & capacity",
     prior: "Arabic localization is 80% complete; final review is due 30 Aug.",
     current: "Completion fell to 72% after 18 strings reopened. Reviewer capacity is limited to 50%.",
     finding: "Progress reversed while review capacity decreased.",
@@ -45,6 +58,7 @@ const updates = [
     source: "Operations sync",
     owner: "Leila Haddad · Ops Lead",
     signal: "Watching",
+    category: "Dependency",
     prior: "Support runbook started; training remains booked for 10 Sep.",
     current: "The runbook is approved except for the escalation path, which depends on the unsigned vendor SLA.",
     finding: "The dependency is visible, but the training milestone remains recoverable.",
@@ -96,182 +110,304 @@ const actions = [
   { timing: "Within 48 hours", owner: "Nadia Ali", text: "Re-scope Arabic copy and add temporary review capacity." },
 ];
 
+const steps: Array<{ id: View; number: string; title: string; detail: string }> = [
+  { id: "overview", number: "1", title: "Review setup", detail: "Project and sources" },
+  { id: "updates", number: "2", title: "Update data", detail: "Detect changes" },
+  { id: "results", number: "3", title: "Risk brief", detail: "Review actions" },
+];
+
 export default function Home() {
-  const [view, setView] = useState<View>("guide");
-  const [running, setRunning] = useState(false);
+  const [view, setView] = useState<View>("overview");
+  const [processedCount, setProcessedCount] = useState(0);
+  const [updating, setUpdating] = useState(false);
+  const [updated, setUpdated] = useState(false);
+  const [analysing, setAnalysing] = useState(false);
   const [analysed, setAnalysed] = useState(false);
   const [openRisk, setOpenRisk] = useState(risks[0].id);
 
-  const runDemo = () => {
-    if (running) return;
-    setRunning(true);
+  const goTo = (nextView: View) => {
+    if (nextView === "results" && !analysed) return;
+    setView(nextView);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const updateData = () => {
+    if (updating) return;
+    setView("updates");
+    setProcessedCount(0);
+    setUpdated(false);
+    setAnalysed(false);
+    setUpdating(true);
+
+    updates.forEach((_, index) => {
+      window.setTimeout(() => {
+        setProcessedCount(index + 1);
+        if (index === updates.length - 1) {
+          setUpdating(false);
+          setUpdated(true);
+        }
+      }, 450 * (index + 1));
+    });
+  };
+
+  const runAnalysis = () => {
+    if (!updated || analysing) return;
+    setAnalysing(true);
     window.setTimeout(() => {
-      setRunning(false);
+      setAnalysing(false);
       setAnalysed(true);
       setView("results");
       window.scrollTo({ top: 0, behavior: "smooth" });
-    }, 1400);
+    }, 900);
+  };
+
+  const resetDemo = () => {
+    setView("overview");
+    setProcessedCount(0);
+    setUpdating(false);
+    setUpdated(false);
+    setAnalysing(false);
+    setAnalysed(false);
+    setOpenRisk(risks[0].id);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   return (
-    <main className="site-shell">
-      <header className="site-header">
-        <button className="brand" onClick={() => setView("guide")} aria-label="Go to Risk Radar introduction">
-          <span className="brand-mark">R</span>
-          <span>Risk Radar</span>
+    <main className="app-frame">
+      <aside className="sidebar">
+        <button className="brand" onClick={() => goTo("overview")} aria-label="Open Risk Radar overview">
+          <span className="brand-mark">RR</span>
+          <span><b>Risk Radar</b><small>Delivery workspace</small></span>
         </button>
-        <nav className="main-nav" aria-label="Demo sections">
-          <NavButton active={view === "guide"} onClick={() => setView("guide")}>How it works</NavButton>
-          <NavButton active={view === "sources"} onClick={() => setView("sources")}>Sample updates</NavButton>
-          <NavButton active={view === "results"} onClick={() => setView("results")}>Risk brief</NavButton>
+
+        <nav className="step-nav" aria-label="Demo workflow">
+          {steps.map((step, index) => {
+            const active = view === step.id;
+            const complete = (step.id === "overview" && view !== "overview") || (step.id === "updates" && updated) || (step.id === "results" && analysed);
+            const disabled = step.id === "results" && !analysed;
+            return (
+              <button
+                key={step.id}
+                className={`${active ? "active" : ""} ${complete ? "complete" : ""}`}
+                onClick={() => goTo(step.id)}
+                disabled={disabled}
+                aria-current={active ? "step" : undefined}
+              >
+                <span className="step-number">{complete && !active ? "✓" : step.number}</span>
+                <span><b>{step.title}</b><small>{step.detail}</small></span>
+                {index < steps.length - 1 ? <i aria-hidden="true" /> : null}
+              </button>
+            );
+          })}
         </nav>
-        <span className="demo-badge"><i /> Interactive demo · fictional data</span>
-      </header>
 
-      {view === "guide" && <Guide running={running} runDemo={runDemo} />}
-      {view === "sources" && <Sources runDemo={runDemo} running={running} />}
-      {view === "results" && (
-        <Results
-          analysed={analysed}
-          running={running}
-          runDemo={runDemo}
-          openRisk={openRisk}
-          setOpenRisk={setOpenRisk}
-        />
-      )}
+        <div className="sidebar-note">
+          <span className="status-dot" />
+          <div><b>Demo dataset</b><small>All names and data are fictional</small></div>
+        </div>
+      </aside>
 
-      <footer className="site-footer">
-        <span>Prototype for the Careem Program Manager challenge</span>
-        <span>Decision support · PM validates every output</span>
-      </footer>
+      <section className="workspace">
+        <header className="workspace-header">
+          <div className="project-context">
+            <span className="project-icon">OW</span>
+            <div><b>Orion Wallet Migration</b><small>Week 6 of 12 · Reporting period ending 28 Aug</small></div>
+          </div>
+          <span className="workspace-state"><i /> Demo workspace</span>
+        </header>
+
+        <div className="workspace-content">
+          {view === "overview" ? <Overview goToUpdates={() => goTo("updates")} /> : null}
+          {view === "updates" ? (
+            <DataUpdates
+              processedCount={processedCount}
+              updating={updating}
+              updated={updated}
+              analysing={analysing}
+              updateData={updateData}
+              runAnalysis={runAnalysis}
+            />
+          ) : null}
+          {view === "results" ? <Results openRisk={openRisk} setOpenRisk={setOpenRisk} resetDemo={resetDemo} /> : null}
+        </div>
+      </section>
     </main>
   );
 }
 
-function NavButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
-  return <button className={active ? "active" : ""} onClick={onClick} aria-pressed={active}>{children}</button>;
-}
+function Overview({ goToUpdates }: { goToUpdates: () => void }) {
+  return (
+    <div className="screen overview-screen">
+      <ScreenHeader
+        eyebrow="Weekly delivery review"
+        title="Four project updates are ready to process"
+        text="Review the source set, update the reporting period, then generate an evidence-backed risk brief."
+        action={<button className="primary-button" onClick={goToUpdates}>Review source updates <span>→</span></button>}
+      />
 
-function Guide({ running, runDemo }: { running: boolean; runDemo: () => void }) {
-  return <div className="page guide-page">
-    <section className="hero">
-      <div className="hero-copy">
-        <p className="eyebrow">AI-ASSISTED DELIVERY INTELLIGENCE</p>
-        <h1>Turn weekly updates into an early-warning brief.</h1>
-        <p className="hero-lede">Risk Radar compares this week&apos;s project updates with the previous reporting period, highlights material changes, and proposes focused actions for a programme manager to validate.</p>
-        <div className="hero-actions">
-          <button className="primary-button" onClick={runDemo} disabled={running}>
-            <span>{running ? "◌" : "→"}</span>{running ? "Comparing four updates…" : "Run demo analysis"}
-          </button>
-          <span className="helper-text">Takes 2 seconds · no API key required</span>
-        </div>
-        <aside className="disclosure"><b>What is real in this prototype?</b><span>The interaction and decision workflow. The data and analysis results are precomputed and fictional.</span></aside>
-      </div>
+      <section className="overview-grid">
+        <article className="panel source-panel">
+          <div className="panel-heading">
+            <div><h2>Source readiness</h2><p>Current reporting period · 28 Aug</p></div>
+            <span className="ready-count">4 / 4 ready</span>
+          </div>
+          <div className="source-list">
+            {updates.map((update, index) => (
+              <div className="source-row" key={update.source}>
+                <span className="source-avatar">{index + 1}</span>
+                <div><b>{update.source}</b><small>{update.owner}</small></div>
+                <span className="ready-label"><i /> Ready</span>
+              </div>
+            ))}
+          </div>
+        </article>
 
-      <article className="process-card">
-        <p className="section-label">WHAT HAPPENS AFTER YOU CLICK</p>
-        <ol>
-          <li><span>1</span><div><b>Read the updates</b><p>Four current notes are paired with their previous versions.</p></div></li>
-          <li><span>2</span><div><b>Detect meaningful change</b><p>Dates, ownership, confidence and delivery impact are compared.</p></div></li>
-          <li><span>3</span><div><b>Prepare a risk brief</b><p>AI proposes risks and actions; a PM reviews the evidence.</p></div></li>
-        </ol>
-      </article>
-    </section>
+        <aside className="panel run-panel">
+          <div><p className="panel-label">THIS REVIEW</p><h2>What will happen</h2></div>
+          <ol>
+            <li><span>1</span><div><b>Update the source records</b><p>Load the four current notes into the review set.</p></div></li>
+            <li><span>2</span><div><b>Detect material changes</b><p>Compare dates, ownership, progress and dependencies.</p></div></li>
+            <li><span>3</span><div><b>Review the risk brief</b><p>Validate evidence and proposed next actions.</p></div></li>
+          </ol>
+        </aside>
+      </section>
 
-    <section className="plain-section">
-      <div className="section-heading">
-        <div><p className="section-label">SIMPLE INPUT</p><h2>Four fictional project updates</h2></div>
-        <span className="section-note">Orion Wallet Migration · Week 6 of 12</span>
-      </div>
-      <div className="source-preview-grid">
-        {updates.map((update) => <article className="source-preview" key={update.source}>
-          <div className="source-preview-head"><span>{update.source.charAt(0)}</span><small>{update.signal}</small></div>
-          <h3>{update.source}</h3><p>{update.current}</p><em>{update.owner}</em>
-        </article>)}
-      </div>
-    </section>
-
-    <section className="value-strip">
-      <div><span>01</span><b>Compare, not summarize</b><p>The workflow looks for changes between reporting periods.</p></div>
-      <div><span>02</span><b>Keep the evidence</b><p>Every proposed risk points back to a source update.</p></div>
-      <div><span>03</span><b>Leave decisions to the PM</b><p>Nothing is escalated or added to a RAID log automatically.</p></div>
-    </section>
-  </div>;
-}
-
-function Sources({ runDemo, running }: { runDemo: () => void; running: boolean }) {
-  return <div className="page sources-page">
-    <PageIntro
-      label="STEP 1 · SAMPLE INPUT"
-      title="See exactly what is being compared."
-      text="Each card shows one fictional source update from the previous and current reporting period. The green panel explains the change Risk Radar would send to the reasoning step."
-      action={<button className="primary-button compact" onClick={runDemo} disabled={running}>{running ? "Comparing…" : "Run demo analysis"}</button>}
-    />
-    <div className="update-stack">
-      {updates.map((update, index) => <article className="update-card" key={update.source}>
-        <div className="update-source">
-          <span className="source-number">0{index + 1}</span>
-          <div><h2>{update.source}</h2><p>{update.owner}</p></div>
-          <span className={`signal ${update.signal.toLowerCase()}`}>{update.signal}</span>
-        </div>
-        <div className="comparison">
-          <div><p className="section-label muted">PREVIOUS · 21 AUG</p><p>{update.prior}</p></div>
-          <span className="comparison-arrow">→</span>
-          <div><p className="section-label">CURRENT · 28 AUG</p><p>{update.current}</p></div>
-        </div>
-        <div className="detected-change"><span>Detected change</span><p>{update.finding}</p></div>
-      </article>)}
+      <section className="context-strip" aria-label="Review context">
+        <div><small>Previous snapshot</small><b>21 Aug</b></div>
+        <div><small>Current snapshot</small><b>28 Aug</b></div>
+        <div><small>Milestones in scope</small><b>3</b></div>
+        <div><small>Decision owner</small><b>Programme Manager</b></div>
+      </section>
     </div>
-    <aside className="human-check"><span>✓</span><div><b>Human-in-the-loop by design</b><p>A programme manager confirms severity, ownership and escalation before a proposed signal becomes part of the RAID log.</p></div></aside>
-  </div>;
+  );
 }
 
-function Results({ analysed, running, runDemo, openRisk, setOpenRisk }: { analysed: boolean; running: boolean; runDemo: () => void; openRisk: string; setOpenRisk: (id: string) => void }) {
-  return <div className="page results-page">
-    <PageIntro
-      label={analysed ? "STEP 3 · ANALYSIS COMPLETE" : "PRECOMPUTED DEMO RESULT"}
-      title="Early-warning brief for Orion Wallet Migration"
-      text="The brief prioritizes what needs a decision now. Open any risk to review the source evidence, impacted milestone and recommended action."
-      action={<button className="secondary-button" onClick={runDemo} disabled={running}>{running ? "Re-running…" : analysed ? "Run again" : "Run guided demo"}</button>}
-    />
+function DataUpdates({ processedCount, updating, updated, analysing, updateData, runAnalysis }: {
+  processedCount: number;
+  updating: boolean;
+  updated: boolean;
+  analysing: boolean;
+  updateData: () => void;
+  runAnalysis: () => void;
+}) {
+  const progress = (processedCount / updates.length) * 100;
+  const headerAction = updated ? (
+    <button className="primary-button" onClick={runAnalysis} disabled={analysing}>
+      {analysing ? "Preparing risk brief…" : "Run demo analysis"}<span>→</span>
+    </button>
+  ) : (
+    <button className="primary-button" onClick={updateData} disabled={updating}>
+      {updating ? `Updating ${processedCount} of ${updates.length}…` : "Update data"}<span>{updating ? "↻" : "↓"}</span>
+    </button>
+  );
 
-    <section className="summary-cards" aria-label="Project summary">
-      <article className="summary-card health"><p>Overall health</p><strong>Amber</strong><span>68 / 100 · down 8 points</span></article>
-      <article className="summary-card"><p>Priority signals</p><strong>3</strong><span>1 critical · 1 new blocker</span></article>
-      <article className="summary-card"><p>Immediate actions</p><strong>3</strong><span>Across three accountable owners</span></article>
-    </section>
+  return (
+    <div className="screen updates-screen">
+      <ScreenHeader
+        eyebrow="Data update"
+        title={updated ? "Project data updated" : "Load the latest reporting-period updates"}
+        text={updated ? "Four inputs were compared with the previous snapshot. Detected changes are now ready for analysis." : "The current notes are visible below. Update the dataset to reveal what changed since 21 Aug."}
+        action={headerAction}
+      />
 
-    <section className="results-layout">
-      <div className="risk-section">
-        <div className="section-heading simple"><div><p className="section-label">TOP RISKS</p><h2>What needs attention</h2></div></div>
-        <div className="risk-stack">
-          {risks.map((risk) => {
-            const isOpen = risk.id === openRisk;
-            return <article className={`risk-card ${isOpen ? "open" : ""}`} key={risk.id}>
-              <button className="risk-trigger" onClick={() => setOpenRisk(isOpen ? "" : risk.id)} aria-expanded={isOpen}>
-                <span className={`severity ${risk.severity.toLowerCase()}`}>{risk.severity}</span>
-                <span className="risk-title"><small>{risk.signal} · {risk.type}</small><b>{risk.title}</b><em>{risk.owner} · {risk.milestone}</em></span>
-                <span className="expand-icon">{isOpen ? "−" : "+"}</span>
-              </button>
-              {isOpen ? <div className="risk-body">
-                <dl><div><dt>Likely impact</dt><dd>{risk.impact}</dd></div><div><dt>Evidence</dt><dd>{risk.evidence}</dd></div></dl>
-                <div className="recommended"><span>→</span><div><small>RECOMMENDED ACTION</small><p>{risk.action}</p></div></div>
-              </div> : null}
-            </article>;
-          })}
-        </div>
+      <section className={`update-progress ${updated ? "complete" : ""}`} aria-live="polite">
+        <div><span>{updated ? "Update complete" : updating ? "Updating source records" : "Ready to update"}</span><b>{processedCount} / {updates.length} processed</b></div>
+        <div className="progress-track"><i style={{ width: `${progress}%` }} /></div>
+        {updated ? <p>3 material delivery signals detected · 1 dependency remains on watch</p> : null}
+      </section>
+
+      <div className="update-list">
+        {updates.map((update, index) => {
+          const processed = index < processedCount;
+          const active = updating && index === processedCount;
+          return (
+            <article className={`update-record ${processed ? "processed" : ""} ${active ? "processing" : ""}`} key={update.source}>
+              <div className="record-header">
+                <span className="source-avatar">{index + 1}</span>
+                <div className="record-title"><h2>{update.source}</h2><p>{update.owner}</p></div>
+                {processed ? <span className={`signal ${update.signal.toLowerCase()}`}>{update.signal}</span> : <span className="pending-label">{active ? "Processing…" : "Ready"}</span>}
+              </div>
+              <div className="record-comparison">
+                <div><small>PREVIOUS · 21 AUG</small><p>{update.prior}</p></div>
+                <span className="compare-arrow">→</span>
+                <div><small>CURRENT · 28 AUG</small><p>{update.current}</p></div>
+              </div>
+              {processed ? (
+                <div className="change-result">
+                  <span><i /> Detected change</span>
+                  <div><small>{update.category}</small><p>{update.finding}</p></div>
+                </div>
+              ) : null}
+            </article>
+          );
+        })}
       </div>
 
-      <aside className="action-panel">
-        <p className="section-label light">NEXT 48 HOURS</p>
-        <h2>Immediate actions</h2>
-        <ol>{actions.map((action, index) => <li key={action.text}><span>0{index + 1}</span><div><b>{action.text}</b><p>{action.timing} · {action.owner}</p></div></li>)}</ol>
-        <div className="pm-note"><b>PM decision point</b><p>Validate the evidence, confirm owners and decide which items enter the RAID log.</p></div>
-      </aside>
-    </section>
-  </div>;
+    </div>
+  );
 }
 
-function PageIntro({ label, title, text, action }: { label: string; title: string; text: string; action: React.ReactNode }) {
-  return <section className="page-intro"><div><p className="eyebrow">{label}</p><h1>{title}</h1><p>{text}</p></div>{action}</section>;
+function Results({ openRisk, setOpenRisk, resetDemo }: { openRisk: string; setOpenRisk: (id: string) => void; resetDemo: () => void }) {
+  return (
+    <div className="screen results-screen">
+      <ScreenHeader
+        eyebrow="Risk brief · Generated 09:42"
+        title="Three risks require programme attention"
+        text="Review the evidence and proposed response before approving any RAID update or escalation."
+        action={<button className="secondary-button" onClick={resetDemo}>Reset demo</button>}
+      />
+
+      <section className="summary-grid" aria-label="Project summary">
+        <article className="metric-card health-card"><span>Overall health</span><strong>Amber</strong><p>68 / 100 · down 8 points</p></article>
+        <article className="metric-card"><span>Priority risks</span><strong>3</strong><p>1 critical · 1 high · 1 medium</p></article>
+        <article className="metric-card"><span>New blocker</span><strong>1</strong><p>Compliance owner required</p></article>
+        <article className="metric-card"><span>Actions due</span><strong>3</strong><p>Within the next 48 hours</p></article>
+      </section>
+
+      <section className="results-layout">
+        <div className="risk-column">
+          <div className="section-title"><div><h2>Prioritised risks</h2><p>Select a risk to inspect its evidence and proposed action.</p></div><span>3 items</span></div>
+          <div className="risk-list">
+            {risks.map((risk) => {
+              const isOpen = risk.id === openRisk;
+              return (
+                <article className={`risk-record ${isOpen ? "open" : ""}`} key={risk.id}>
+                  <button className="risk-trigger" onClick={() => setOpenRisk(isOpen ? "" : risk.id)} aria-expanded={isOpen}>
+                    <span className={`severity ${risk.severity.toLowerCase()}`}>{risk.severity}</span>
+                    <span className="risk-copy"><small>{risk.id} · {risk.signal} · {risk.type}</small><b>{risk.title}</b><em>{risk.owner} · {risk.milestone}</em></span>
+                    <span className="expand-icon">{isOpen ? "−" : "+"}</span>
+                  </button>
+                  {isOpen ? (
+                    <div className="risk-detail">
+                      <div className="detail-grid"><div><small>LIKELY IMPACT</small><p>{risk.impact}</p></div><div><small>EVIDENCE</small><p>{risk.evidence}</p></div></div>
+                      <div className="recommended-action"><span>→</span><div><small>PROPOSED ACTION</small><p>{risk.action}</p></div></div>
+                    </div>
+                  ) : null}
+                </article>
+              );
+            })}
+          </div>
+        </div>
+
+        <aside className="action-panel">
+          <div className="section-title"><div><h2>Immediate actions</h2><p>Suggested sequence for the next 48 hours.</p></div></div>
+          <ol>
+            {actions.map((action, index) => (
+              <li key={action.text}><span>{index + 1}</span><div><b>{action.text}</b><p>{action.timing} · {action.owner}</p></div></li>
+            ))}
+          </ol>
+          <div className="review-note"><span>PM</span><div><b>Human review required</b><p>Confirm severity, owners and escalation before publishing.</p></div></div>
+        </aside>
+      </section>
+    </div>
+  );
+}
+
+function ScreenHeader({ eyebrow, title, text, action }: { eyebrow: string; title: string; text: string; action: React.ReactNode }) {
+  return (
+    <header className="screen-header">
+      <div><p className="eyebrow">{eyebrow}</p><h1>{title}</h1><p className="screen-description">{text}</p></div>
+      <div className="screen-action">{action}</div>
+    </header>
+  );
 }
