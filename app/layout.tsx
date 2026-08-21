@@ -16,24 +16,24 @@ export async function generateMetadata(): Promise<Metadata> {
 
   return {
     metadataBase: base,
-    title: "Risk Radar · AI-Assisted Delivery Intelligence",
-    description: "A lightweight prototype that detects project risks, dependencies, and blockers early.",
+    title: "Risk Radar · Guided Delivery Risk Review",
+    description: "A guided prototype that compares project updates and turns material changes into an evidence-backed risk brief.",
     openGraph: {
       title: "Risk Radar · See delivery risk before it becomes delay",
-      description: "An AI-assisted workflow for earlier project risk detection.",
+      description: "A guided workflow from source updates to evidence-backed risks and actions.",
       type: "website",
       images: [{ url: image, width: 1200, height: 630, alt: "Risk Radar social preview" }],
     },
     twitter: {
       card: "summary_large_image",
       title: "Risk Radar · See delivery risk before it becomes delay",
-      description: "An AI-assisted workflow for earlier project risk detection.",
+      description: "A guided workflow from source updates to evidence-backed risks and actions.",
       images: [image],
     },
   };
 }
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#10251d" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#566b9f" };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
