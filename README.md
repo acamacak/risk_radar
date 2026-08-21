@@ -6,14 +6,14 @@ Risk Radar is a guided demo that compares current project updates with the prior
 
 ## What the prototype demonstrates
 
-- A clear three-step story: read the updates, detect meaningful change, prepare a PM-validated risk brief
-- A readable card comparison of fictional prior and current updates
+- A clear three-step workflow: review setup, update data, and inspect the generated risk brief
+- A visible update sequence that compares four fictional prior/current records and reveals each detected change
 - A focused brief with project health, top three risks, evidence, and immediate actions
 - Structured extraction of severity, owner, milestone, likely impact, evidence, and next action
-- A transparent four-step workflow: collect, compare, reason, validate
+- A transparent cause-and-effect chain from source change to proposed PM action
 - Human-in-the-loop controls and conservative AI guardrails
 
-All project names, people, dates, and updates are fictional. The interface uses deterministic, precomputed sample outputs to demonstrate an LLM-ready workflow without requiring an API key or exposing confidential data. The **Run demo analysis** interaction demonstrates the experience; it does not call a live AI model.
+All project names, people, dates, and updates are fictional. The interface uses deterministic, precomputed sample outputs to demonstrate an LLM-ready workflow without exposing confidential data. **Update data** reveals the detected changes; **Run demo analysis** converts them into a prioritised brief. Neither interaction calls a live AI model.
 
 ## Run locally
 
