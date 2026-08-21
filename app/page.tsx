@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 
-type Tab = "issues" | "risks" | "raid";
+type Tab = "issues" | "risks" | "assumptions" | "decisions";
 type Decision = "accepted" | "rejected";
 type IssueSignal = "Worsening" | "New blocker" | "Watching";
 type Issue = {
@@ -34,9 +34,15 @@ const proposedRisks: Risk[] = [
   { id: "R-019", severity: "Medium", title: "Arabic copy may reduce UAT coverage", owner: "Nadia Ali", milestone: "UAT start · 8 Sep", evidence: "I-044 fell from 80% to 72% complete while reviewer capacity dropped to 50%.", response: "Protect critical UAT journeys first and add temporary review capacity for two days.", source: "I-044" },
 ];
 
-const staticRaidItems = [
-  { type: "Assumption", id: "A-003", title: "Pilot scope remains limited to two markets", owner: "Programme team", status: "Validated" },
-  { type: "Dependency", id: "D-009", title: "Vendor SLA must be signed before escalation-path approval", owner: "Procurement", status: "Open" },
+const assumptions = [
+  { id: "A-003", title: "Pilot scope remains limited to UAE and KSA", owner: "Programme team", review: "5 Sep", status: "Validated", basis: "The approved pilot charter and current launch plan both contain two markets." },
+  { id: "A-007", title: "Vendor support coverage will be available during cutover weekend", owner: "Leila Haddad", review: "6 Sep", status: "Needs validation", basis: "Weekend coverage is referenced in the draft SLA but has not yet been signed." },
+  { id: "A-009", title: "Arabic copy changes will not require a second legal review", owner: "Nadia Ali", review: "8 Sep", status: "Watching", basis: "The assumption remains valid only if reopened strings do not change regulated wording." },
+];
+
+const baselineDecisions = [
+  { id: "DEC-014", title: "Limit the pilot to UAE and KSA", owner: "Programme Steering", date: "19 Aug", status: "Approved", rationale: "Protect the September pilot date while regional readiness is validated." },
+  { id: "DEC-015", title: "Retain Identity API v1 as the pilot fallback", owner: "Maya Chen", date: "22 Aug", status: "Approved", rationale: "Maintain a tested rollback path until API v2 completes QA." },
 ];
 
 export default function Home() {
@@ -104,18 +110,20 @@ export default function Home() {
 
       <section className="app-main">
         <header className="topbar">
-          <div><span className="project-avatar">OW</span><div><b>Orion Wallet Migration</b><small>Reporting period ending 28 Aug</small></div></div>
+          <div><span className="project-avatar">OW</span><div><span className="workspace-label">RAID LOG · ACTIVE PROGRAMME</span><b>Orion Wallet Migration</b><small>Reporting period ending 28 Aug</small></div></div>
           <button className="ghost-button" onClick={resetDemo}>↻ Reset demo</button>
         </header>
         <nav className="workspace-tabs" aria-label="RAID workspace">
           <TabButton active={activeTab === "issues"} onClick={() => setActiveTab("issues")} label="Issues" count={issues.length} />
           <TabButton active={activeTab === "risks"} onClick={() => setActiveTab("risks")} label="Risks" count={currentRisks.length} />
-          <TabButton active={activeTab === "raid"} onClick={() => setActiveTab("raid")} label="RAID log" count={issues.length + currentRisks.length + staticRaidItems.length} />
+          <TabButton active={activeTab === "assumptions"} onClick={() => setActiveTab("assumptions")} label="Assumptions" count={assumptions.length} />
+          <TabButton active={activeTab === "decisions"} onClick={() => setActiveTab("decisions")} label="Decisions" count={baselineDecisions.length + (reviewApplied ? proposedRisks.length : 0)} />
         </nav>
         <div className="page-content">
           {activeTab === "issues" ? <IssuesTab updatedCount={updatedCount} updating={updating} issuesUpdated={issuesUpdated} reviewApplied={reviewApplied} updateIssues={updateIssues} runAnalysis={runAnalysis} /> : null}
           {activeTab === "risks" ? <RisksTab risks={currentRisks} reviewApplied={reviewApplied} acceptedCount={acceptedRiskIds.length} rejectedCount={reviewApplied ? proposedRisks.length - acceptedRiskIds.length : 0} expandedRisk={expandedRisk} setExpandedRisk={setExpandedRisk} goToIssues={() => setActiveTab("issues")} /> : null}
-          {activeTab === "raid" ? <RaidTab risks={currentRisks} updatedCount={updatedCount} /> : null}
+          {activeTab === "assumptions" ? <AssumptionsTab /> : null}
+          {activeTab === "decisions" ? <DecisionsTab reviewApplied={reviewApplied} decisions={decisions} goToIssues={() => setActiveTab("issues")} /> : null}
         </div>
       </section>
       {analysisOpen ? <AnalysisModal analysing={analysing} decisions={decisions} setDecision={(id, decision) => setDecisions((current) => ({ ...current, [id]: decision }))} close={() => !analysing && setAnalysisOpen(false)} applyDecisions={applyDecisions} allDecided={allDecided} /> : null}
@@ -132,7 +140,7 @@ function IssuesTab({ updatedCount, updating, issuesUpdated, reviewApplied, updat
     <div className="tab-page">
       <PageHeader eyebrow="ISSUE REGISTER · MONITORED INPUT" title="Monitor delivery issue updates" description={issuesUpdated ? "Four current owner updates were compared with the previous snapshot. Run analysis to review the risks, dependencies and blockers detected by AI." : "Start with the saved issue register from 21 Aug, then load the four current owner updates."} action={issuesUpdated ? <button className="primary-button" onClick={runAnalysis}>Run AI analysis <span>✦</span></button> : <button className="primary-button" onClick={updateIssues} disabled={updating}>{updating ? `Updating ${updatedCount} of ${issues.length}…` : "Update 4 issues"}<span>{updating ? "↻" : "↓"}</span></button>} />
       <div className="register-toolbar"><div><span className={issuesUpdated ? "sync-state complete" : "sync-state"}><i /> {issuesUpdated ? "Updates monitored" : "Saved snapshot · 21 Aug"}</span><b>{updatedCount} of {issues.length} changed</b></div><div className="progress-line"><i style={{ width: `${(updatedCount / issues.length) * 100}%` }} /></div></div>
-      {reviewApplied ? <div className="inline-notice success"><span>✓</span><div><b>AI review completed</b><p>Accepted proposals are visible in Risks and the RAID log.</p></div></div> : null}
+      {reviewApplied ? <div className="inline-notice success"><span>✓</span><div><b>AI review completed</b><p>Accepted proposals are visible in Risks; every human choice is recorded in Decisions.</p></div></div> : null}
       <section className="register-panel">
         <div className="table-header issue-grid"><span>Issue</span><span>Status</span><span>Owner / milestone</span><span>Latest update</span></div>
         {issues.map((issue, index) => {
@@ -163,20 +171,25 @@ function RisksTab({ risks, reviewApplied, acceptedCount, rejectedCount, expanded
   </div>;
 }
 
-function RaidTab({ risks, updatedCount }: { risks: Risk[]; updatedCount: number }) {
-  const issueRows = issues.map((issue, index) => ({ type: "Issue", id: issue.id, title: issue.title, owner: issue.owner, status: index < updatedCount ? issue.currentStatus : issue.previousStatus }));
-  const riskRows = risks.map((risk) => ({ type: "Risk", id: risk.id, title: risk.title, owner: risk.owner, status: risk.severity }));
-  const rows = [...riskRows, ...issueRows, ...staticRaidItems];
-  return <div className="tab-page"><PageHeader eyebrow="PROGRAMME CONTROL" title="RAID log" description="A single controlled view of risks, assumptions, issues and dependencies. Risk Radar monitors updates and proposes changes; only approved decisions alter the register." />
-    <section className="raid-metrics"><div><small>Risks</small><b>{risks.length}</b></div><div><small>Assumptions</small><b>1</b></div><div><small>Issues</small><b>4</b></div><div><small>Dependencies</small><b>1</b></div></section>
-    <section className="register-panel raid-panel"><div className="table-header raid-grid"><span>Type</span><span>ID</span><span>Register item</span><span>Owner</span><span>Status</span></div>{rows.map((row) => <div className="raid-row raid-grid" key={`${row.type}-${row.id}`}><span className={`type-badge ${row.type.toLowerCase()}`}>{row.type}</span><b>{row.id}</b><span>{row.title}</span><span>{row.owner}</span><span className="raid-status">{row.status}</span></div>)}</section>
+function AssumptionsTab() {
+  return <div className="tab-page"><PageHeader eyebrow="ASSUMPTION REGISTER" title={`${assumptions.length} programme assumptions`} description="Assumptions remain separate from issues and risks so their evidence and validation dates stay visible." />
+    <section className="register-panel control-panel"><div className="table-header assumption-grid"><span>ID / assumption</span><span>Owner</span><span>Review date</span><span>Status</span></div>{assumptions.map((item) => <article className="control-row assumption-grid" key={item.id}><div className="control-title"><small>{item.id}</small><b>{item.title}</b><p>{item.basis}</p></div><span>{item.owner}</span><span>{item.review}</span><span className={`register-status ${item.status === "Validated" ? "validated" : item.status === "Watching" ? "watching" : "pending"}`}>{item.status}</span></article>)}</section>
+  </div>;
+}
+
+function DecisionsTab({ reviewApplied, decisions, goToIssues }: { reviewApplied: boolean; decisions: Record<string, Decision>; goToIssues: () => void }) {
+  const aiDecisions = reviewApplied ? proposedRisks.map((risk) => ({ id: `AI-${risk.id}`, title: `${decisions[risk.id] === "accepted" ? "Accept" : "Reject"} ${risk.id}: ${risk.title}`, owner: "Programme Manager", date: "28 Aug", status: decisions[risk.id] === "accepted" ? "Accepted" : "Rejected", rationale: decisions[risk.id] === "accepted" ? `Evidence reviewed; added to Risks with source ${risk.source}.` : "Evidence reviewed; proposal retained in the audit trail but not added to Risks." })) : [];
+  const rows = [...baselineDecisions, ...aiDecisions];
+  return <div className="tab-page"><PageHeader eyebrow="DECISION REGISTER · AUDIT TRAIL" title={`${rows.length} recorded programme decisions`} description="The decision register preserves both existing programme choices and every Accept/Reject outcome from the AI review." action={!reviewApplied ? <button className="secondary-button" onClick={goToIssues}>Run monitored update →</button> : undefined} />
+    {!reviewApplied ? <div className="inline-notice"><span>i</span><div><b>No AI review decisions yet</b><p>Two existing programme decisions are shown below. AI review outcomes will be appended here.</p></div></div> : null}
+    <section className="register-panel control-panel"><div className="table-header decision-grid"><span>ID / decision</span><span>Decision owner</span><span>Date</span><span>Outcome</span></div>{rows.map((item) => <article className="control-row decision-grid" key={item.id}><div className="control-title"><small>{item.id}</small><b>{item.title}</b><p>{item.rationale}</p></div><span>{item.owner}</span><span>{item.date}</span><span className={`register-status ${item.status === "Rejected" ? "rejected" : "validated"}`}>{item.status}</span></article>)}</section>
   </div>;
 }
 
 function AnalysisModal({ analysing, decisions, setDecision, close, applyDecisions, allDecided }: { analysing: boolean; decisions: Record<string, Decision>; setDecision: (id: string, decision: Decision) => void; close: () => void; applyDecisions: () => void; allDecided: boolean }) {
   const decidedCount = Object.keys(decisions).length;
   return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && close()}><section className="analysis-modal" role="dialog" aria-modal="true" aria-labelledby="analysis-title">
-    {analysing ? <div className="analysis-loading"><span className="ai-orb">✦</span><h2 id="analysis-title">Monitoring four issue changes</h2><p>Comparing current updates with the previous snapshot and existing RAID items to flag risks, dependencies and blockers early.</p><div className="scan-bar"><i /></div><small>Checking dates · ownership · progress · dependencies</small></div> : <>
+    {analysing ? <div className="analysis-loading"><span className="ai-orb">✦</span><h2 id="analysis-title">Monitoring four issue changes</h2><p>Comparing current updates with the previous snapshot, risk register, assumptions and prior decisions to flag risks, dependencies and blockers early.</p><div className="scan-bar"><i /></div><small>Checking dates · ownership · progress · dependencies</small></div> : <>
       <header className="modal-header"><div><p>AI REVIEW · HUMAN DECISION REQUIRED</p><h2 id="analysis-title">Review 3 proposed risks</h2><span>Accept or reject each proposal. Nothing is written to the risk register until you apply the decisions.</span></div><button onClick={close} aria-label="Close review">×</button></header>
       <div className="proposal-list">{proposedRisks.map((risk, index) => { const decision = decisions[risk.id]; return <article className={`proposal-card ${decision ?? ""}`} key={risk.id}><div className="proposal-index">{index + 1}</div><div className="proposal-content"><div className="proposal-meta"><span className={`severity ${risk.severity.toLowerCase()}`}>{risk.severity}</span><small>Proposed {risk.id} · from {risk.source}</small></div><h3>{risk.title}</h3><div className="proposal-evidence"><div><small>EVIDENCE</small><p>{risk.evidence}</p></div><div><small>RECOMMENDED RESPONSE</small><p>{risk.response}</p></div></div></div><div className="decision-buttons"><button className={decision === "rejected" ? "selected reject" : ""} onClick={() => setDecision(risk.id, "rejected")}>Reject</button><button className={decision === "accepted" ? "selected accept" : ""} onClick={() => setDecision(risk.id, "accepted")}>✓ Accept</button></div></article>; })}</div>
       <footer className="modal-footer"><div><b>{decidedCount} of {proposedRisks.length} reviewed</b><span>{allDecided ? "Ready to update the register" : "Decide on every proposal to continue"}</span></div><button className="primary-button" disabled={!allDecided} onClick={applyDecisions}>Apply decisions <span>→</span></button></footer>

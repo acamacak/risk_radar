@@ -130,7 +130,7 @@ def set_table_geometry(table, widths_dxa, indent_dxa=TABLE_INDENT_DXA):
             tc_w.set(qn("w:type"), "dxa")
 
 
-def add_hyperlink(paragraph, text, url, color=GREEN):
+def add_hyperlink(paragraph, text, url, color=GREEN, size=11, bold=False):
     part = paragraph.part
     rel_id = part.relate_to(url, "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink", is_external=True)
     hyperlink = OxmlElement("w:hyperlink")
@@ -141,7 +141,11 @@ def add_hyperlink(paragraph, text, url, color=GREEN):
     color_node.set(qn("w:val"), color)
     underline = OxmlElement("w:u")
     underline.set(qn("w:val"), "single")
-    r_pr.extend([color_node, underline])
+    size_node = OxmlElement("w:sz")
+    size_node.set(qn("w:val"), str(int(size * 2)))
+    r_pr.extend([color_node, underline, size_node])
+    if bold:
+        r_pr.append(OxmlElement("w:b"))
     text_node = OxmlElement("w:t")
     text_node.text = text
     run.extend([r_pr, text_node])
@@ -305,11 +309,11 @@ def make_architecture_diagram(path):
     item(530, 425, "Project data model", "Normalized updates and history")
     item(530, 615, "Orchestration", "Schedules, queues, retries, audit log")
 
-    item(1010, 235, "Context retrieval", "Project rules, templates, prior decisions", True)
-    item(1010, 425, "Model service", "Structured prompt and JSON response", True)
+    item(1010, 235, "RAG context layer", "Rules, history, proposals and human decisions", True)
+    item(1010, 425, "Model API", "Grounded prompt in, structured proposals out", True)
     item(1010, 615, "Evaluation layer", "Quality, drift, cost and safety checks", True)
 
-    item(1570, 235, "Programme workspace", "Issues, Risks and consolidated RAID")
+    item(1570, 235, "RAID workspace", "Separate Issues, Risks, Assumptions and Decisions")
     item(1570, 425, "AI review", "Accept, edit, reject or investigate")
     item(1570, 615, "Controlled write-back", "Approved updates and notifications")
 
@@ -426,11 +430,26 @@ def add_cover(doc):
         accent=GREEN,
     )
 
-    p = add_paragraph(doc, align=WD_ALIGN_PARAGRAPH.CENTER, after=5)
-    r = p.add_run("LIVE PROTOTYPE  ")
-    set_run_font(r, name=MONO, size=9, color=MUTED, bold=True)
-    add_hyperlink(p, "risk-radar-chi.vercel.app", "https://risk-radar-chi.vercel.app")
-    add_paragraph(doc, "All names, dates and project data in the prototype are fictional.", size=9.5, color=MUTED, italic=True, align=WD_ALIGN_PARAGRAPH.CENTER, after=0)
+    live_table = doc.add_table(rows=1, cols=1)
+    set_table_geometry(live_table, [CONTENT_DXA])
+    live_cell = live_table.cell(0, 0)
+    set_cell_fill(live_cell, INK)
+    set_cell_margins(live_cell, top=180, bottom=180, start=220, end=220)
+    live_cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+    p = live_cell.paragraphs[0]
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    r = p.add_run("LIVE INTERACTIVE PROTOTYPE")
+    set_run_font(r, name=MONO, size=9.5, color=LIME, bold=True)
+    p2 = live_cell.add_paragraph()
+    p2.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p2.paragraph_format.space_after = Pt(3)
+    r2 = p2.add_run("Open Risk Radar in your browser")
+    set_run_font(r2, size=14, color=WHITE, bold=True)
+    p3 = live_cell.add_paragraph()
+    p3.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p3.paragraph_format.space_after = Pt(0)
+    add_hyperlink(p3, "risk-radar-chi.vercel.app", "https://risk-radar-chi.vercel.app", color=LIME, size=12, bold=True)
+    add_paragraph(doc, "All names, dates and project data in the prototype are fictional.", size=9.5, color=MUTED, italic=True, align=WD_ALIGN_PARAGRAPH.CENTER, before=8, after=0)
 
 
 def add_executive_summary(doc):
@@ -453,7 +472,7 @@ def add_executive_summary(doc):
         ("01", "Issues update", "Four fictional issue records receive new status data."),
         ("02", "AI monitors", "Changes are assessed as risk, dependency or blocker signals."),
         ("03", "Human decides", "The reviewer accepts or rejects each evidence-backed proposal."),
-        ("04", "RAID updates", "Only accepted proposals enter Risks and the consolidated RAID log."),
+        ("04", "Registers update", "Accepted proposals enter Risks; every human choice enters Decisions."),
     ]
     for cell, (number, title, body) in zip(table.rows[0].cells, steps):
         set_cell_fill(cell, WHITE)
@@ -481,7 +500,7 @@ def add_executive_summary(doc):
     set_table_geometry(table, [4680, 4680], indent_dxa=0)
     summaries = [
         ("PROTOTYPE TODAY", "Four fictional updates, deterministic proposals, browser-only state and a repeatable Reset demo flow."),
-        ("PRODUCTION PRODUCT", "Approved source integrations, persistent history, scheduled monitoring, a constrained AI API, evaluation, permissions and auditable write-back."),
+        ("PRODUCTION PRODUCT", "Approved integrations, persistent history, scheduled monitoring, a constrained model API, RAG context, evaluation and auditable write-back."),
     ]
     for cell, (title, body) in zip(table.rows[0].cells, summaries):
         is_prototype = title.startswith("PROTOTYPE")
@@ -512,11 +531,11 @@ def add_page_two(doc, workflow_path):
     add_paragraph(doc, "Figure 1. The prototype makes the full control loop visible: monitor, detect, decide, then update.", size=9, color=MUTED, italic=True, after=10)
 
     add_heading(doc, "What the prototype demonstrates", 2)
-    add_bullet(doc, "A working programme workspace with existing Issues, Risks and a consolidated RAID log.")
+    add_bullet(doc, "A RAID workspace with separate Issues, Risks, Assumptions and Decisions registers.")
     add_bullet(doc, "A visible update step that compares four prior/current issue records and reveals each material change in sequence.")
     add_bullet(doc, "Classification of new, worsening or watching risk, blocker and dependency signals.")
     add_bullet(doc, "A structured output: severity, owner, impacted milestone, evidence, likely impact and recommended action.")
-    add_bullet(doc, "A human Accept/Reject review and controlled write-back of accepted proposals into Risks and the RAID log.")
+    add_bullet(doc, "A human Accept/Reject review: accepted proposals update Risks and every choice is preserved in Decisions.")
 
     add_callout(doc, "Design principle", "Evidence first", "Every proposed risk must cite the update that triggered it. When the evidence is insufficient, the correct output is 'needs review' - not an invented answer.", fill="F7F3EA", accent=GREEN)
 
@@ -525,7 +544,7 @@ def add_page_three(doc, architecture_path):
     doc.add_page_break()
     add_kicker(doc, "02 · Production vision")
     add_heading(doc, "What would be needed for a real application", 1)
-    add_paragraph(doc, "A production Risk Radar would be a controlled delivery-intelligence service, not a general-purpose chat interface. It would connect to approved issue, planning and RAID sources, maintain status history, run scheduled or event-driven comparisons, and present structured proposals to accountable programme owners.", after=10)
+    add_paragraph(doc, "A production Risk Radar would be a controlled delivery-intelligence service, not a general-purpose chat interface. It would connect to approved issue and planning sources, maintain register history, run scheduled or event-driven comparisons, retrieve relevant project context through RAG, and call an AI model through an API for structured proposals that remain subject to human review.", after=10)
 
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -544,10 +563,10 @@ def add_page_three(doc, architecture_path):
         r = cell.paragraphs[0].add_run(text)
         set_run_font(r, size=10, color=WHITE, bold=True)
     rows = [
-        ("Connectors", "Read approved Jira-like records, status forms, notes, milestones and dependency data through APIs or webhooks."),
-        ("Backend and history", "Normalize issue and RAID inputs, store versions, link updates to milestones, and preserve an audit trail."),
-        ("Orchestration", "Run scheduled or event-driven comparisons, handle queues and retries, and prevent duplicate analysis."),
-        ("Decision UI", "Let a PM inspect evidence, accept, edit or reject the proposal, and control any Risk/RAID write-back."),
+        ("Sources and backend", "Connect approved delivery tools, normalize and version records, and preserve an auditable history."),
+        ("RAG context layer", "Retrieve relevant rules, prior updates, proposals, reviewer edits and decisions for the current analysis."),
+        ("Model API and orchestration", "Run scheduled comparisons, call the selected model and require schema-valid proposals."),
+        ("Review and write-back", "Let a PM accept, edit or reject; update registers only through explicit, idempotent actions."),
     ]
     for idx, (capability, purpose) in enumerate(rows):
         cells = table.add_row().cells
@@ -570,17 +589,17 @@ def add_page_four(doc):
         doc,
         "Product position",
         "The model proposes structured decisions inside a defined workflow",
-        "Users do not start from an empty chat box. The system supplies the project, reporting period, approved update template, previous issue state, current issue state, existing RAID items, milestone plan and relevant delivery rules. The model returns a fixed schema that the application can validate.",
+        "Users do not start from an empty chat box. The backend assembles the project, reporting period, previous and current issue states, milestone plan and existing registers. A RAG layer retrieves relevant rules and prior decisions; the application then calls the selected AI model through an API and validates its fixed-schema response.",
         fill="EEF1F8",
         accent=GREEN,
     )
 
     add_heading(doc, "How the model should be directed", 2)
-    add_bullet(doc, "Ground the request in issue and RAID records retrieved from the database, including prior updates and agreed baselines.", bold_prefix="Ground")
-    add_bullet(doc, "Retrieve approved templates and organisation-specific definitions of risk, blocker, dependency and severity.", bold_prefix="Retrieve")
-    add_bullet(doc, "Require structured JSON output so the backend can validate required fields and reject malformed responses.", bold_prefix="Require")
-    add_bullet(doc, "Use conservative instructions: cite evidence, do not invent owners, distinguish fact from inference, and return 'needs review' when uncertain.", bold_prefix="Use")
-    add_bullet(doc, "Keep model output as a proposal until a programme owner explicitly approves it.", bold_prefix="Keep")
+    add_bullet(doc, "Ground the request in issue and RAID records, including prior updates and baselines.", bold_prefix="Ground")
+    add_bullet(doc, "Retrieve approved definitions and relevant prior reviewer decisions through RAG.", bold_prefix="Retrieve")
+    add_bullet(doc, "Require structured JSON so the backend can reject incomplete responses.", bold_prefix="Require")
+    add_bullet(doc, "Use conservative instructions: cite evidence, do not invent owners and return 'needs review' when uncertain.", bold_prefix="Use")
+    add_bullet(doc, "Keep every output as a proposal until a programme owner approves it.", bold_prefix="Keep")
 
     add_heading(doc, "Example output contract", 2)
     code = """{
@@ -599,14 +618,19 @@ def add_page_four(doc):
     set_table_geometry(table, [CONTENT_DXA])
     cell = table.cell(0, 0)
     set_cell_fill(cell, INK)
-    set_cell_margins(cell, top=150, bottom=150, start=180, end=180)
+    set_cell_margins(cell, top=105, bottom=105, start=180, end=180)
     p = cell.paragraphs[0]
     p.paragraph_format.line_spacing = 1.05
     for index, line_text in enumerate(code.splitlines()):
         r = p.add_run(line_text)
-        set_run_font(r, name=MONO, size=8.6, color=WHITE)
+        set_run_font(r, name=MONO, size=8.0, color=WHITE)
         if index < len(code.splitlines()) - 1:
             r.add_break()
+
+    add_heading(doc, "How past decisions improve future proposals", 2)
+    add_bullet(doc, "Store updates, proposals, PM edits and Accept/Reject outcomes with project and model metadata.")
+    add_bullet(doc, "Retrieve only relevant, recent records that the current user is permitted to access.")
+    add_bullet(doc, "Use outcomes as evaluation data to improve retrieval and prompts. RAG retrieves context; it does not retrain the model. Fine-tuning would be a separate governed step.")
 
 def add_page_five(doc):
     doc.add_page_break()
@@ -619,6 +643,7 @@ def add_page_five(doc):
     add_bullet(doc, "Quality: precision of raised signals, false-positive rate, missed material changes, evidence accuracy and human acceptance rate.")
     add_bullet(doc, "Reliability: schema-valid response rate, latency, retries, model/API availability and fallback behaviour.")
     add_bullet(doc, "Drift and governance: changes in model behaviour, prompt/template versions, evaluation datasets and approval history.")
+    add_bullet(doc, "RAG quality: retrieval relevance, recency, permission filtering and whether cited context actually supports the proposal.")
     add_bullet(doc, "Cost and usage: tokens and cost per project review, with limits by programme and reporting cadence.")
 
     add_heading(doc, "Required controls", 2)
@@ -627,7 +652,7 @@ def add_page_five(doc):
         ("Auditability", "Versioned inputs, prompt/template version, model version, output, PM edits and final approval decision."),
         ("Safe write-back", "Read-only by default. Updating Jira-like records or sending alerts requires explicit approval and idempotent actions."),
         ("Operational resilience", "Retries, timeouts, rate limits, provider fallback, failure queues and a visible manual-review state."),
-        ("Feedback loop", "Capture approve/edit/reject decisions so prompt quality and evaluation datasets improve over time."),
+        ("Feedback loop", "Capture approve/edit/reject decisions to improve retrieval, prompts and evaluation datasets over time."),
     ]
     for title, body in controls:
         p = add_paragraph(doc, after=5, line=1.15)
@@ -648,8 +673,8 @@ def add_page_five(doc):
         set_run_font(r, size=9.5, color=WHITE, bold=True)
     phases = [
         ("1", "Prove value", "One programme, manual upload, read-only proposals, PM approval", "Useful signals with acceptable false positives"),
-        ("2", "Integrate", "Approved connectors, scheduled runs, history, role-based access", "Stable weekly use and clear ownership"),
-        ("3", "Scale safely", "Multi-programme templates, monitored write-back, model evaluation", "Measured adoption, quality and control effectiveness"),
+        ("2", "Integrate", "Approved connectors, model API, scheduled runs, history and role-based access", "Stable weekly use and clear ownership"),
+        ("3", "Scale safely", "RAG decision context, monitored write-back and model evaluation", "Measured adoption, quality and control effectiveness"),
     ]
     for idx, row in enumerate(phases):
         cells = table.add_row().cells
