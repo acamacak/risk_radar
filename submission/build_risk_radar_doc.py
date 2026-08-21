@@ -403,7 +403,7 @@ def add_cover(doc):
     items = [
         ("MONITOR", "Apply four issue status updates"),
         ("REVIEW", "Accept or reject AI proposals"),
-        ("CONTROL", "Update Risks and RAID safely"),
+        ("CONTROL", "Update approved RAID records safely"),
     ]
     for cell, (label, value) in zip(table.rows[0].cells, items):
         set_cell_fill(cell, PAPER)
@@ -449,7 +449,11 @@ def add_cover(doc):
     p3.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p3.paragraph_format.space_after = Pt(0)
     add_hyperlink(p3, "risk-radar-chi.vercel.app", "https://risk-radar-chi.vercel.app", color=LIME, size=12, bold=True)
-    add_paragraph(doc, "All names, dates and project data in the prototype are fictional.", size=9.5, color=MUTED, italic=True, align=WD_ALIGN_PARAGRAPH.CENTER, before=8, after=0)
+    source = add_paragraph(doc, align=WD_ALIGN_PARAGRAPH.CENTER, before=8, after=2)
+    source_label = source.add_run("SOURCE CODE AND IMPLEMENTATION NOTES  ·  ")
+    set_run_font(source_label, name=MONO, size=8.5, color=MUTED, bold=True)
+    add_hyperlink(source, "github.com/acamacak/risk_radar", "https://github.com/acamacak/risk_radar", color=GREEN, size=9, bold=True)
+    add_paragraph(doc, "All names, dates and project data in the prototype are fictional.", size=9.5, color=MUTED, italic=True, align=WD_ALIGN_PARAGRAPH.CENTER, before=4, after=0)
 
 
 def add_executive_summary(doc):
@@ -470,7 +474,7 @@ def add_executive_summary(doc):
     set_table_geometry(table, [2340, 2340, 2340, 2340], indent_dxa=0)
     steps = [
         ("01", "Issues update", "Four fictional issue records receive new status data."),
-        ("02", "AI monitors", "Changes are assessed as risk, dependency or blocker signals."),
+        ("02", "Demo simulates AI monitoring", "Changes are assessed as risk, dependency or blocker signals."),
         ("03", "Human decides", "The reviewer accepts or rejects each evidence-backed proposal."),
         ("04", "Registers update", "Accepted proposals enter Risks; every human choice enters Decisions."),
     ]
@@ -491,7 +495,7 @@ def add_executive_summary(doc):
         set_run_font(r3, size=9.4, color=MUTED)
 
     add_heading(doc, "Why this is credible for programme delivery", 2)
-    add_bullet(doc, "It works with existing operating artefacts - issues, risks, assumptions and dependencies - instead of creating a separate AI chat workflow.")
+    add_bullet(doc, "It works with issues, risks, assumptions and decisions, while detecting dependencies and blockers as delivery signals - instead of creating a separate AI chat workflow.")
     add_bullet(doc, "Every proposal retains the triggering evidence, owner, impacted milestone, severity and recommended action.")
     add_bullet(doc, "AI supports judgement but does not autonomously escalate, assign accountability or alter the RAID log.")
 
