@@ -12,6 +12,9 @@
 
 # testing
 /coverage
+/submission/qa/
+/submission/qa2/
+/submission/qa3/
 
 # next.js
 /.next/
