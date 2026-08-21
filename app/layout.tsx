@@ -16,18 +16,18 @@ export async function generateMetadata(): Promise<Metadata> {
 
   return {
     metadataBase: base,
-    title: "Risk Radar · Guided Delivery Risk Review",
-    description: "A guided prototype that compares project updates and turns material changes into an evidence-backed risk brief.",
+    title: "Risk Radar · AI-assisted RAID monitoring",
+    description: "A guided workflow that monitors delivery updates, flags risks, dependencies and blockers, and keeps a programme manager in control of the RAID log.",
     openGraph: {
-      title: "Risk Radar · See delivery risk before it becomes delay",
-      description: "A guided workflow from source updates to evidence-backed risks and actions.",
+      title: "Risk Radar · Flag delivery risk early",
+      description: "Monitor issue updates, review AI-proposed risks, and update the RAID log with human approval.",
       type: "website",
       images: [{ url: image, width: 1200, height: 630, alt: "Risk Radar social preview" }],
     },
     twitter: {
       card: "summary_large_image",
-      title: "Risk Radar · See delivery risk before it becomes delay",
-      description: "A guided workflow from source updates to evidence-backed risks and actions.",
+      title: "Risk Radar · Flag delivery risk early",
+      description: "Monitor issue updates, review AI-proposed risks, and update the RAID log with human approval.",
       images: [image],
     },
   };
